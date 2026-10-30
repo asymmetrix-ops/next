@@ -31,9 +31,11 @@ import {
 } from "./actions";
 import { authService } from "@/lib/auth";
 import { useEntitySelection } from "@/components/search/useEntitySelection";
-import { AdminSelectResultsBar } from "@/components/search/AdminSelectResultsBar";
 import { collectAllIndividualIds } from "@/lib/listExport/individualsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllIndividualIds } from "@/lib/listExport/individualsListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useIndividualsAPI = () => {
   const [individuals, setIndividuals] = useState<Individual[]>([]);
@@ -272,15 +274,20 @@ function IndividualsPageInner() {
         columnsActive={showColumnsModal}
         columnsCount={columnsCount}
       />
-      <AdminSelectResultsBar
+      <ListViewPortfolioBar
+        entityType="individual"
+        entityPlural="Individuals"
+        filters={currentFilters as Record<string, unknown> | undefined}
+        hasFilters={hasActiveFilters(
+          currentFilters as Record<string, unknown> | undefined,
+          createDefaultIndividualFilters() as unknown as Record<string, unknown>
+        )}
         resultCount={pagination.itemsTotal || 0}
-        collectIds={(maxIds) =>
-          collectAllIndividualIds(
-            (currentFilters ?? createDefaultIndividualFilters()) as never,
-            maxIds
-          )
-        }
-        onSelect={selectMany}
+        collectIds={(maxIds) => collectAllIndividualIds((currentFilters ?? createDefaultIndividualFilters()) as never, maxIds)}
+        onSelectAll={selectMany}
+        onApplySaved={(f) => {
+          void fetchIndividuals(1, { ...createDefaultIndividualFilters(), ...f, page: 1 }, { ...createDefaultIndividualFilters(), ...f, page: 1 });
+        }}
       />
       <IndividualSection
         individuals={individuals}

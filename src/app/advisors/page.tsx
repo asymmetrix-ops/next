@@ -29,9 +29,11 @@ import {
 } from "./actions";
 import { getAdvisorServerSortColumn } from "@/components/advisors/advisorsTableSort";
 import { useEntitySelection } from "@/components/search/useEntitySelection";
-import { AdminSelectResultsBar } from "@/components/search/AdminSelectResultsBar";
 import { collectAllAdvisorIds } from "@/lib/listExport/advisorsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllAdvisorIds } from "@/lib/listExport/advisorsListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useAdvisorsAPI = () => {
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
@@ -320,15 +322,20 @@ function AdvisorsPageInner() {
         columnsActive={showColumnsModal}
         columnsCount={columnsCount}
       />
-      <AdminSelectResultsBar
+      <ListViewPortfolioBar
+        entityType="advisor"
+        entityPlural="Advisors"
+        filters={currentFilters as Record<string, unknown> | undefined}
+        hasFilters={hasActiveFilters(
+          currentFilters as Record<string, unknown> | undefined,
+          createDefaultAdvisorFilters() as unknown as Record<string, unknown>
+        )}
         resultCount={pagination.itemsTotal || 0}
-        collectIds={(maxIds) =>
-          collectAllAdvisorIds(
-            (currentFilters ?? createDefaultAdvisorFilters()) as never,
-            maxIds
-          )
-        }
-        onSelect={selectMany}
+        collectIds={(maxIds) => collectAllAdvisorIds((currentFilters ?? createDefaultAdvisorFilters()) as never, maxIds)}
+        onSelectAll={selectMany}
+        onApplySaved={(f) => {
+          void fetchAdvisors(1, { ...createDefaultAdvisorFilters(), ...f, page: 1 });
+        }}
       />
       <AdvisorSection
         advisors={advisors}

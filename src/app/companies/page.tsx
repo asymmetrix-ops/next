@@ -46,9 +46,11 @@ import {
 } from "./actions";
 import { CompaniesEditContext } from "./CompaniesEditContext";
 import { useEntitySelection } from "@/components/search/useEntitySelection";
-import { AdminSelectResultsBar } from "@/components/search/AdminSelectResultsBar";
 import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useCompaniesAPI = (
   isMcpGuest: boolean,
@@ -372,15 +374,20 @@ function CompaniesPageInner() {
             : undefined
         }
       />
-      <AdminSelectResultsBar
-        resultCount={pagination.totalCount || ownershipCounts.totalCount || 0}
-        collectIds={(maxIds) =>
-          collectAllCompanyIds(
-            (currentFilters ?? createDefaultFilters()) as never,
-            maxIds
-          )
-        }
-        onSelect={selectMany}
+      <ListViewPortfolioBar
+        entityType="company"
+        entityPlural="Companies"
+        filters={currentFilters as Record<string, unknown> | undefined}
+        hasFilters={hasActiveFilters(
+          currentFilters as Record<string, unknown> | undefined,
+          createDefaultFilters() as unknown as Record<string, unknown>
+        )}
+        resultCount={pagination.totalCount || 0}
+        collectIds={(maxIds) => collectAllCompanyIds((currentFilters ?? createDefaultFilters()) as never, maxIds)}
+        onSelectAll={selectMany}
+        onApplySaved={(f) => {
+          void fetchCompanies(1, { ...createDefaultFilters(), ...f } as Filters);
+        }}
       />
       <CompanySection
         companies={companies}

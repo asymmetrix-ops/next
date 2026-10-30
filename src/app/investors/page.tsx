@@ -33,9 +33,11 @@ import {
   getInvestorServerSortDefaultDirection,
 } from "@/components/investors/investorsTableSort";
 import { useEntitySelection } from "@/components/search/useEntitySelection";
-import { AdminSelectResultsBar } from "@/components/search/AdminSelectResultsBar";
 import { collectAllInvestorIds } from "@/lib/listExport/investorsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllInvestorIds } from "@/lib/listExport/investorsListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useInvestorsAPI = () => {
   const [investors, setInvestors] = useState<Investor[]>([]);
@@ -311,15 +313,20 @@ function InvestorsPageInner() {
         columnsActive={showColumnsModal}
         columnsCount={columnsCount}
       />
-      <AdminSelectResultsBar
+      <ListViewPortfolioBar
+        entityType="investor"
+        entityPlural="Investors"
+        filters={currentFilters as Record<string, unknown> | undefined}
+        hasFilters={hasActiveFilters(
+          currentFilters as Record<string, unknown> | undefined,
+          createDefaultInvestorFilters() as unknown as Record<string, unknown>
+        )}
         resultCount={pagination.itemsTotal || 0}
-        collectIds={(maxIds) =>
-          collectAllInvestorIds(
-            (currentFilters ?? createDefaultInvestorFilters()) as never,
-            maxIds
-          )
-        }
-        onSelect={selectMany}
+        collectIds={(maxIds) => collectAllInvestorIds((currentFilters ?? createDefaultInvestorFilters()) as never, maxIds)}
+        onSelectAll={selectMany}
+        onApplySaved={(f) => {
+          void fetchInvestors(1, { ...createDefaultInvestorFilters(), ...f, page: 1 });
+        }}
       />
       <InvestorSection
         investors={investors}
