@@ -42,7 +42,7 @@ function SsoCompleteContent() {
   }, [searchParams]);
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[#F9FAFC]">
+    <div className="flex items-center justify-center min-h-screen bg-[var(--c-bg-f9fafc)]">
       <p className="text-gray-600">Completing sign-in...</p>
     </div>
   );
@@ -52,7 +52,7 @@ export default function SsoCompletePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen bg-[#F9FAFC]">
+        <div className="flex items-center justify-center min-h-screen bg-[var(--c-bg-f9fafc)]">
           <p className="text-gray-600">Completing sign-in...</p>
         </div>
       }
