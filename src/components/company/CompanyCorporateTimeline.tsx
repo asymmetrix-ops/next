@@ -220,10 +220,13 @@ function layoutLane(
 function BubbleChart({
   timeline,
   items,
+  others,
   width,
 }: {
   timeline: CompanyTimeline;
   items: TimelineItem[];
+  /** Events that are not acquisitions / mergers / funding rounds; drawn as small dots on the axis. */
+  others: TimelineItem[];
   width: number;
 }) {
   const [hover, setHover] = useState<{ item: TimelineItem; x: number; y: number } | null>(null);
@@ -368,6 +371,23 @@ function BubbleChart({
 
         {renderLane("above", above)}
         {renderLane("below", below)}
+        {others.map((o) => {
+          const ox = x(new Date(o.date));
+          return (
+            <circle
+              key={`o${o.id}`}
+              cx={ox}
+              cy={axisY}
+              r={5}
+              fill={T.muted}
+              fillOpacity={0.75}
+              stroke={T.panel}
+              strokeWidth={1}
+              onMouseEnter={() => setHover({ item: o, x: ox, y: axisY })}
+              onMouseLeave={() => setHover(null)}
+            />
+          );
+        })}
         <text x={padX} y={axisY - 6} fontSize={10.5} fill={T.faint}>M&amp;A</text>
         <text x={padX} y={axisY + 16} fontSize={10.5} fill={T.faint}>Funding</text>
       </svg>
@@ -395,10 +415,12 @@ function BubbleChart({
           {hover.item.counterparties.length > 0 ? (
             <div>{hover.item.counterparties.map((c) => c.name).join(", ")}</div>
           ) : null}
-          <div>
-            Value: {hover.item.value_label}
-            {hover.item.value_kind === "estimated" ? " (est.)" : ""}
-          </div>
+          {hover.item.value_label ? (
+            <div>
+              Value: {hover.item.value_label}
+              {hover.item.value_kind === "estimated" ? " (est.)" : ""}
+            </div>
+          ) : null}
           {hover.item.source_url ? (
             <div>Source: {hover.item.source_url.replace(/^https?:\/\//, "").split("/")[0]}</div>
           ) : null}
@@ -669,12 +691,15 @@ function EventsTable({
 
 // ───────────────────────── Section ─────────────────────────
 
+type PillKey = TimelineCategory | "undisclosed" | "other";
+
 export function CompanyCorporateTimeline({ companyId, companyName, timeline, headstats }: Props) {
-  const [on, setOn] = useState<Record<TimelineCategory | "undisclosed", boolean>>({
+  const [on, setOn] = useState<Record<PillKey, boolean>>({
     acquisition: true,
     merger: true,
     funding: true,
     undisclosed: true,
+    other: true,
   });
   const [view, setView] = useState<"timeline" | "table">("timeline");
   const [hoverPill, setHoverPill] = useState<string | null>(null);
@@ -770,12 +795,36 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
       ? `Chart plots ${timeline.items.length} of ${totalEvents} corporate events (acquisitions, mergers and funding rounds). ${otherCount} other event${otherCount === 1 ? "" : "s"}${otherBreakdown ? ` (${otherBreakdown})` : ""} ${otherCount === 1 ? "is" : "are"} not plotted — see the Corporate Events table below.`
       : `All ${totalEvents} corporate events are plotted.`;
 
-  const pills: { key: TimelineCategory | "undisclosed"; label: string; color: string; dashed?: boolean }[] = [
+  const pills: { key: PillKey; label: string; color: string; dashed?: boolean }[] = [
     { key: "acquisition", label: "Acquisition", color: TIMELINE_COLORS.acquisition },
     { key: "merger", label: "Merger", color: TIMELINE_COLORS.merger },
     { key: "funding", label: "Funding round", color: TIMELINE_COLORS.funding },
     { key: "undisclosed", label: "Value undisclosed", color: T.muted, dashed: true },
+    ...(otherCount > 0 ? [{ key: "other" as const, label: "Other events", color: "#64748b" }] : []),
   ];
+
+  // Non-chart event types (rebrands, divestments, …) as dated dots; milestones already draw as lines.
+  const milestoneIds = new Set(timeline.milestones.map((m) => m.id));
+  const otherDots: TimelineItem[] = on.other
+    ? (allEvents ?? [])
+        .filter((e) => !plottedIds.has(e.id) && !milestoneIds.has(e.id) && e.announcement_date)
+        .map((e) => ({
+          id: e.id,
+          date: e.announcement_date as string,
+          date_display: fmtDate(e.announcement_date),
+          deal_type: e.deal_type ?? "Other",
+          category: "acquisition" as const,
+          lane: "above" as const,
+          company_role: "other" as const,
+          title: e.deal_type ?? "Other event",
+          value_usd_m: null,
+          value_label: "",
+          value_kind: "undisclosed" as const,
+          size_ratio: null,
+          counterparties: [...e.targets, ...e.buyers_investors].map((p) => ({ id: p.id, name: p.name, role: "" })),
+          source_url: e.target_company?.counterparty_announcement_url ?? null,
+        }))
+    : [];
 
   const owner = headstats?.ownership.current_owner;
   const last = headstats?.last_event;
@@ -863,7 +912,7 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
               Filter
             </span>
             {pills.map((p) => {
-              const count = timeline.counts[p.key];
+              const count = p.key === "other" ? otherCount : timeline.counts[p.key];
               const active = on[p.key];
               const hovered = hoverPill === p.key;
               return (
@@ -932,7 +981,7 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
             {Object.values(on).some((v) => !v) ? (
               <button
                 type="button"
-                onClick={() => setOn({ acquisition: true, merger: true, funding: true, undisclosed: true })}
+                onClick={() => setOn({ acquisition: true, merger: true, funding: true, undisclosed: true, other: true })}
                 style={{
                   background: "none",
                   border: "none",
@@ -958,7 +1007,7 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
 
         <div ref={wrapRef} style={{ padding: "0 4px 8px", overflowX: "auto" }}>
           {view === "timeline" ? (
-            <BubbleChart timeline={timeline} items={visible} width={width} />
+            <BubbleChart timeline={timeline} items={visible} others={otherDots} width={width} />
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, color: T.body }}>
               <thead>
