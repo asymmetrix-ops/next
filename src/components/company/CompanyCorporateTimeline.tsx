@@ -1,0 +1,731 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { scaleTime } from "d3-scale";
+import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
+import {
+  CARD_HEADER_BAR_STYLE,
+  CARD_TITLE_STYLE,
+  T,
+} from "@/components/redesign/primitives";
+import { buildCsvContent, downloadCsvContent } from "@/lib/listExport/csv";
+import {
+  TIMELINE_COLORS,
+  fetchAllCompanyEvents,
+  type CompanyHeadstats,
+  type CompanyTimeline,
+  type TimelineCategory,
+  type TimelineItem,
+  type TimelineTableEvent,
+} from "@/lib/companyTimeline";
+
+type Props = {
+  companyId: number;
+  companyName: string;
+  timeline: CompanyTimeline;
+  headstats: CompanyHeadstats | null;
+};
+
+const CATEGORY_LABEL: Record<TimelineCategory, string> = {
+  acquisition: "Acquisition",
+  merger: "Merger",
+  funding: "Funding round",
+};
+const MILESTONE_COLOR = "#d97706";
+
+const cardStyle: React.CSSProperties = {
+  background: T.panel,
+  border: `1px solid ${T.hair}`,
+  borderRadius: T.rLg,
+  overflow: "hidden",
+  minWidth: 0,
+};
+
+function ExportBtn({ onClick, label = "Export CSV" }: { onClick: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "6px 10px",
+        borderRadius: T.r,
+        border: `1px solid ${T.hair}`,
+        background: T.panel,
+        color: T.body,
+        fontFamily: T.sans,
+        fontSize: 12.5,
+        fontWeight: 500,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <ArrowUpTrayIcon width={14} height={14} aria-hidden />
+      {label}
+    </button>
+  );
+}
+
+function Segmented<V extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: V;
+  options: { id: V; label: string }[];
+  onChange: (v: V) => void;
+}) {
+  return (
+    <div
+      style={{
+        display: "inline-flex",
+        border: `1px solid ${T.hair}`,
+        borderRadius: T.r,
+        overflow: "hidden",
+      }}
+    >
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onChange(o.id)}
+          style={{
+            padding: "6px 12px",
+            border: "none",
+            background: value === o.id ? T.inset : T.panel,
+            color: value === o.id ? T.ink : T.muted,
+            fontFamily: T.sans,
+            fontSize: 12.5,
+            fontWeight: value === o.id ? 700 : 500,
+            cursor: "pointer",
+          }}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <div style={{ ...cardStyle, padding: "14px 16px" }}>
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        {label}
+      </div>
+      <div style={{ fontSize: 22, fontWeight: 700, color: T.ink, marginTop: 6, lineHeight: 1.2 }}>
+        {value ?? "—"}
+      </div>
+      {sub ? <div style={{ fontSize: 12.5, color: T.muted, marginTop: 4 }}>{sub}</div> : null}
+    </div>
+  );
+}
+
+function relativeFromNow(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days < 1) return "today";
+  if (days < 30) return `${days} days ago`;
+  const months = Math.floor(days / 30.44);
+  if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
+  const years = Math.floor(months / 12);
+  return `${years} year${years === 1 ? "" : "s"} ago`;
+}
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function trunc(s: string, n: number) {
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+}
+
+function categoryOfEvent(dealType: string | null): TimelineCategory | null {
+  const t = (dealType || "").toLowerCase();
+  if (t === "acquisition") return "acquisition";
+  if (t === "merger") return "merger";
+  if (t === "investment" || t === "debt financing") return "funding";
+  return null;
+}
+
+// ───────────────────────── Bubble chart ─────────────────────────
+
+type Placed = { item: TimelineItem; x: number; r: number; level: number };
+
+function BubbleChart({
+  timeline,
+  items,
+  width,
+}: {
+  timeline: CompanyTimeline;
+  items: TimelineItem[];
+  width: number;
+}) {
+  const [hover, setHover] = useState<{ item: TimelineItem; x: number; y: number } | null>(null);
+  const compact = width < 560;
+  const rMax = compact ? 22 : 34;
+  const labelW = compact ? 96 : 150;
+  const padX = compact ? 16 : 40;
+  const H = compact ? 360 : 420;
+  const axisY = H / 2;
+
+  const dates = [
+    ...(timeline.range.start ? [timeline.range.start] : []),
+    ...timeline.items.map((i) => i.date),
+    ...timeline.milestones.map((m) => m.date),
+  ].map((d) => new Date(d));
+  const start = new Date(Math.min(...dates.map((d) => d.getTime())));
+  start.setMonth(start.getMonth() - 3);
+  const end = new Date(timeline.range.end);
+  const x = scaleTime().domain([start, end]).range([padX, Math.max(width - padX, padX + 10)]);
+
+  const placeLane = (lane: "above" | "below"): Placed[] => {
+    const laneItems = items.filter((i) => i.lane === lane).sort((a, b) => a.date.localeCompare(b.date));
+    const lastEnd: number[] = [-Infinity, -Infinity, -Infinity];
+    return laneItems.map((item) => {
+      const px = x(new Date(item.date));
+      const r =
+        item.size_ratio == null
+          ? compact ? 11 : 14
+          : Math.max(compact ? 11 : 14, rMax * Math.sqrt(item.size_ratio));
+      let level = lastEnd.findIndex((e) => px - labelW / 2 > e);
+      if (level === -1) level = lastEnd.indexOf(Math.min(...lastEnd));
+      lastEnd[level] = px + labelW / 2;
+      return { item, x: px, r, level };
+    });
+  };
+  const placed = [...placeLane("above"), ...placeLane("below")];
+
+  return (
+    <div style={{ position: "relative" }}>
+      <svg width={width} height={H} role="img" aria-label="Corporate events timeline" style={{ display: "block" }}>
+        {x.ticks(Math.max(2, Math.floor(width / 90))).map((t, i) => (
+          <g key={i}>
+            <line x1={x(t)} x2={x(t)} y1={16} y2={H - 28} stroke={T.hair} strokeDasharray="2 4" />
+            <text x={x(t)} y={H - 10} textAnchor="middle" fontSize={11} fill={T.muted}>
+              {t.getFullYear()}
+            </text>
+          </g>
+        ))}
+        <line x1={padX} x2={width - padX} y1={axisY} y2={axisY} stroke={T.divider} strokeWidth={1.5} />
+
+        {timeline.milestones.map((m) => {
+          const mx = x(new Date(m.date));
+          return (
+            <g key={`m${m.id}`}>
+              <line x1={mx} x2={mx} y1={26} y2={H - 28} stroke={MILESTONE_COLOR} strokeDasharray="5 4" />
+              <text
+                x={mx + 4}
+                y={20}
+                fontSize={11}
+                fontWeight={600}
+                fill={MILESTONE_COLOR}
+                textAnchor={mx > width - 120 ? "end" : "start"}
+                dx={mx > width - 120 ? -8 : 0}
+              >
+                {trunc(`${m.label} · ${m.date_display}`, 28)}
+              </text>
+            </g>
+          );
+        })}
+
+        {placed.map(({ item, x: px, r, level }) => {
+          const color = TIMELINE_COLORS[item.category];
+          const nd = item.value_kind === "undisclosed";
+          const dir = item.lane === "above" ? -1 : 1;
+          const cy = axisY + dir * (r + 10);
+          const lineLen = 22 + level * 34;
+          const ty = cy + dir * (r + lineLen);
+          const anchor = px < labelW / 2 ? "start" : px > width - labelW / 2 ? "end" : "middle";
+          return (
+            <g
+              key={item.id}
+              onMouseEnter={() => setHover({ item, x: px, y: cy })}
+              onMouseLeave={() => setHover(null)}
+              style={{ cursor: "default" }}
+            >
+              <line x1={px} x2={px} y1={cy + dir * r} y2={ty} stroke={color} strokeOpacity={0.5} />
+              <circle
+                cx={px}
+                cy={cy}
+                r={r}
+                fill={color}
+                fillOpacity={nd ? 0.12 : 0.85}
+                stroke={color}
+                strokeWidth={nd ? 1.5 : 0}
+                strokeDasharray={nd ? "4 3" : undefined}
+              />
+              <text x={px} y={cy + 3.5} textAnchor="middle" fontSize={compact ? 9.5 : 11} fontWeight={700} fill={nd ? color : "#fff"}>
+                {item.value_label}
+              </text>
+              <text x={px} y={ty + (dir === 1 ? 12 : -16)} textAnchor={anchor} fontSize={11.5} fontWeight={600} fill={T.ink}>
+                {trunc(item.title, compact ? 16 : 24)}
+              </text>
+              <text x={px} y={ty + (dir === 1 ? 25 : -3)} textAnchor={anchor} fontSize={11} fill={T.muted}>
+                {item.date_display} · {item.value_label}
+              </text>
+            </g>
+          );
+        })}
+        <text x={padX} y={axisY - 6} fontSize={10.5} fill={T.faint}>M&amp;A</text>
+        <text x={padX} y={axisY + 16} fontSize={10.5} fill={T.faint}>Funding</text>
+      </svg>
+
+      {hover ? (
+        <div
+          style={{
+            position: "absolute",
+            left: Math.min(Math.max(hover.x, 110), width - 110),
+            top: Math.max(hover.y - 8, 0),
+            transform: "translate(-50%, -100%)",
+            background: T.ink,
+            color: T.paper,
+            padding: "8px 10px",
+            borderRadius: 8,
+            fontSize: 12,
+            lineHeight: 1.45,
+            maxWidth: 240,
+            pointerEvents: "none",
+            zIndex: 5,
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>{hover.item.title}</div>
+          <div>{fmtDate(hover.item.date)} · {hover.item.deal_type}</div>
+          {hover.item.counterparties.length > 0 ? (
+            <div>{hover.item.counterparties.map((c) => c.name).join(", ")}</div>
+          ) : null}
+          <div>
+            Value: {hover.item.value_label}
+            {hover.item.value_kind === "estimated" ? " (est.)" : ""}
+          </div>
+          {hover.item.source_url ? <div>Source: {hover.item.source_url.replace(/^https?:\/\//, "").split("/")[0]}</div> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ───────────────────────── Events table ─────────────────────────
+
+function PartyLinks({ parties }: { parties: { id: number; name: string; path?: string }[] }) {
+  if (!parties?.length) return <span style={{ color: T.faint }}>—</span>;
+  return (
+    <>
+      {parties.map((p, i) => (
+        <React.Fragment key={`${p.id}-${i}`}>
+          {i > 0 ? ", " : null}
+          <Link href={p.path || `/company/${p.id}`} style={{ color: T.azure }}>
+            {p.name}
+          </Link>
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginBottom: 6, fontSize: 13, color: T.body }}>
+      <span style={{ color: T.muted }}>{label}: </span>
+      {children}
+    </div>
+  );
+}
+
+function EventsTable({
+  companyId,
+  companyName,
+}: {
+  companyId: number;
+  companyName: string;
+}) {
+  const [events, setEvents] = useState<TimelineTableEvent[] | null>(null);
+  const [newestFirst, setNewestFirst] = useState(true);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    let live = true;
+    fetchAllCompanyEvents(companyId).then((e) => live && setEvents(e));
+    return () => {
+      live = false;
+    };
+  }, [companyId]);
+
+  const sorted = useMemo(() => {
+    const list = [...(events ?? [])];
+    list.sort((a, b) => {
+      const c = (a.announcement_date || "").localeCompare(b.announcement_date || "");
+      return newestFirst ? -c : c;
+    });
+    return list;
+  }, [events, newestFirst]);
+
+  const exportCsv = () =>
+    downloadCsvContent(
+      buildCsvContent(
+        ["Date", "Type", "Status", "Targets", "Buyers/Investors", "Sellers", "Investment", "EV", "Description"],
+        sorted.map((e) => [
+          e.announcement_date ?? "",
+          e.deal_type ?? "",
+          e.deal_status ?? "",
+          e.targets.map((p) => p.name).join("; "),
+          e.buyers_investors.map((p) => p.name).join("; "),
+          e.sellers.map((p) => p.name).join("; "),
+          e.investment_display ?? "",
+          e.ev_display ?? "",
+          e.description ?? "",
+        ])
+      ),
+      `${companyName}_corporate_events`.replace(/\s+/g, "_")
+    );
+
+  return (
+    <div style={cardStyle}>
+      <div style={CARD_HEADER_BAR_STYLE}>
+        <span style={CARD_TITLE_STYLE}>
+          Corporate Events <span style={{ color: T.muted, fontWeight: 600 }}>{events?.length ?? ""}</span>
+        </span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <Segmented
+            value={newestFirst ? "new" : "old"}
+            onChange={(v) => setNewestFirst(v === "new")}
+            options={[
+              { id: "new", label: "Newest first" },
+              { id: "old", label: "Oldest first" },
+            ]}
+          />
+          <ExportBtn onClick={exportCsv} />
+        </div>
+      </div>
+      {events === null ? (
+        <div style={{ padding: 16, color: T.muted, fontSize: 13 }}>Loading…</div>
+      ) : (
+        sorted.map((e) => {
+          const isOpen = open.has(e.id);
+          const cat = categoryOfEvent(e.deal_type);
+          const color = cat ? TIMELINE_COLORS[cat] : T.muted;
+          const counterparties = e.this_company_status === "Target" ? e.buyers_investors : e.targets;
+          return (
+            <div key={e.id} style={{ borderTop: `1px solid ${T.hair}` }}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() =>
+                  setOpen((prev) => {
+                    const n = new Set(prev);
+                    if (n.has(e.id)) n.delete(e.id);
+                    else n.add(e.id);
+                    return n;
+                  })
+                }
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "flex-start",
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "12px 14px",
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  fontFamily: T.sans,
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ width: 120, flexShrink: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: T.ink }}>{fmtDate(e.announcement_date)}</div>
+                  <div style={{ fontSize: 11.5, color: T.muted }}>{relativeFromNow(e.announcement_date)}</div>
+                </div>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color,
+                    border: `1px solid ${color}`,
+                    borderRadius: 999,
+                    padding: "2px 8px",
+                    flexShrink: 0,
+                  }}
+                >
+                  {e.deal_type ?? "Event"}
+                </span>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ fontSize: 13, color: T.ink, fontWeight: 600 }}>
+                    {counterparties.map((p) => p.name).join(", ") || "—"}
+                  </div>
+                  {e.description ? (
+                    <div
+                      style={{
+                        fontSize: 12.5,
+                        color: T.body,
+                        marginTop: 2,
+                        ...(isOpen
+                          ? {}
+                          : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }),
+                      }}
+                    >
+                      {e.description}
+                    </div>
+                  ) : null}
+                </div>
+                <span aria-hidden style={{ color: T.muted }}>{isOpen ? "▾" : "▸"}</span>
+              </button>
+              {isOpen ? (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: 16,
+                    padding: "4px 14px 16px",
+                    background: T.inset,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 12, color: T.muted, margin: "10px 0 6px" }}>PARTIES</div>
+                    <Field label="Buyer / Investor"><PartyLinks parties={e.buyers_investors} /></Field>
+                    <Field label="Target"><PartyLinks parties={e.targets} /></Field>
+                    <Field label="Seller"><PartyLinks parties={e.sellers} /></Field>
+                    <Field label="Advisors">{e.advisors_names?.join(", ") || "—"}</Field>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 12, color: T.muted, margin: "10px 0 6px" }}>DEAL DETAIL</div>
+                    <Field label="Status">{e.deal_status ?? "—"}</Field>
+                    <Field label="Consideration">{e.investment_display ?? "—"}</Field>
+                    <Field label="Stake %">—</Field>
+                    <Field label="Employees">—</Field>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 12, color: T.muted, margin: "10px 0 6px" }}>VALUATION</div>
+                    <Field label="Est. EV">{e.ev_display ?? "—"}</Field>
+                    <Field label="Est. Revenue">—</Field>
+                    <Field label="Source">
+                      {e.target_company?.counterparty_announcement_url ? (
+                        <a
+                          href={e.target_company.counterparty_announcement_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: T.azure }}
+                        >
+                          Announcement
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </Field>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── Section ─────────────────────────
+
+export function CompanyCorporateTimeline({ companyId, companyName, timeline, headstats }: Props) {
+  const [on, setOn] = useState<Record<TimelineCategory | "undisclosed", boolean>>({
+    acquisition: true,
+    merger: true,
+    funding: true,
+    undisclosed: true,
+  });
+  const [view, setView] = useState<"timeline" | "table">("timeline");
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(900);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(Math.max(280, Math.floor(el.clientWidth))));
+    ro.observe(el);
+    setWidth(Math.max(280, Math.floor(el.clientWidth)));
+    return () => ro.disconnect();
+  }, [view]);
+
+  const visible = useMemo(
+    () =>
+      timeline.items.filter(
+        (i) => on[i.category] && (on.undisclosed || i.value_kind !== "undisclosed")
+      ),
+    [timeline.items, on]
+  );
+
+  const exportChartCsv = () =>
+    downloadCsvContent(
+      buildCsvContent(
+        ["Date", "Type", "Event", "Counterparties", "Value (USD m)", "Value", "Value basis", "Source"],
+        visible.map((i) => [
+          i.date,
+          i.deal_type,
+          i.title,
+          i.counterparties.map((c) => c.name).join("; "),
+          i.value_usd_m == null ? "" : String(i.value_usd_m),
+          i.value_label,
+          i.value_kind,
+          i.source_url ?? "",
+        ])
+      ),
+      `${companyName}_timeline`.replace(/\s+/g, "_")
+    );
+
+  const pills: { key: TimelineCategory | "undisclosed"; label: string; color: string; dashed?: boolean }[] = [
+    { key: "acquisition", label: "Acquisition", color: TIMELINE_COLORS.acquisition },
+    { key: "merger", label: "Merger", color: TIMELINE_COLORS.merger },
+    { key: "funding", label: "Funding round", color: TIMELINE_COLORS.funding },
+    { key: "undisclosed", label: "Value undisclosed", color: T.muted, dashed: true },
+  ];
+
+  const owner = headstats?.ownership.current_owner;
+  const last = headstats?.last_event;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "16px 0" }}>
+      {headstats ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+          <Tile
+            label="Corporate events"
+            value={headstats.corporate_events.total}
+            sub={headstats.corporate_events.breakdown_display}
+          />
+          <Tile
+            label="Capital deployed on M&A"
+            value={headstats.capital_deployed.display ?? "—"}
+            sub={headstats.capital_deployed.note}
+          />
+          <Tile
+            label="Capital raised"
+            value={headstats.capital_raised.display ?? "—"}
+            sub={headstats.capital_raised.date_range_display}
+          />
+          <Tile
+            label="Current owner"
+            value={
+              owner ? (
+                <Link href={owner.path} style={{ color: T.ink }}>{owner.name}</Link>
+              ) : (
+                "—"
+              )
+            }
+            sub={
+              owner
+                ? [
+                    headstats.ownership.ownership_type?.name,
+                    owner.majority_since_display ? `since ${owner.majority_since_display}` : null,
+                    owner.hold_display,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : null
+            }
+          />
+          <Tile
+            label="Last event"
+            value={last?.announcement_display ?? "—"}
+            sub={last ? `${last.deal_type} · ${last.relative_display}` : null}
+          />
+        </div>
+      ) : null}
+
+      <div style={cardStyle}>
+        <div style={CARD_HEADER_BAR_STYLE}>
+          <span style={CARD_TITLE_STYLE}>Corporate Timeline</span>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { id: "timeline", label: "Timeline" },
+                { id: "table", label: "Table" },
+              ]}
+            />
+            <ExportBtn onClick={exportChartCsv} />
+          </div>
+        </div>
+
+        <div style={{ padding: "12px 14px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          {pills.map((p) => {
+            const count = timeline.counts[p.key];
+            const active = on[p.key];
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setOn((s) => ({ ...s, [p.key]: !s[p.key] }))}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "5px 11px",
+                  borderRadius: 999,
+                  border: `1.5px ${p.dashed ? "dashed" : "solid"} ${active ? p.color : T.hair}`,
+                  background: active ? `color-mix(in srgb, ${p.color} 12%, transparent)` : "transparent",
+                  color: active ? T.ink : T.faint,
+                  fontFamily: T.sans,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <span style={{ width: 8, height: 8, borderRadius: 999, background: active ? p.color : T.faint }} />
+                {p.label} {count}
+              </button>
+            );
+          })}
+          <span style={{ fontSize: 11.5, color: T.muted, marginLeft: "auto" }}>
+            Bubble area scaled within each category — acquisitions compare with acquisitions, rounds with rounds
+          </span>
+        </div>
+
+        <div ref={wrapRef} style={{ padding: "0 4px 8px", overflowX: "auto" }}>
+          {view === "timeline" ? (
+            <BubbleChart timeline={timeline} items={visible} width={width} />
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, color: T.body }}>
+              <thead>
+                <tr style={{ textAlign: "left", color: T.muted }}>
+                  {["Date", "Type", "Event", "Counterparty", "Value"].map((h) => (
+                    <th key={h} style={{ padding: "8px 10px", fontWeight: 600 }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[...visible].reverse().map((i) => (
+                  <tr key={i.id} style={{ borderTop: `1px solid ${T.hair}` }}>
+                    <td style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>{i.date_display}</td>
+                    <td style={{ padding: "8px 10px" }}>{i.deal_type}</td>
+                    <td style={{ padding: "8px 10px" }}>{i.title}</td>
+                    <td style={{ padding: "8px 10px" }}>{i.counterparties.map((c) => c.name).join(", ") || "—"}</td>
+                    <td style={{ padding: "8px 10px" }}>
+                      {i.value_label}
+                      {i.value_kind === "estimated" ? " (est.)" : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        {timeline.skipped_no_date > 0 ? (
+          <div style={{ padding: "0 14px 12px", fontSize: 11.5, color: T.muted }}>
+            {timeline.skipped_no_date} event{timeline.skipped_no_date === 1 ? "" : "s"} without a date not shown on the chart.
+          </div>
+        ) : null}
+      </div>
+
+      <EventsTable companyId={companyId} companyName={companyName} />
+    </div>
+  );
+}

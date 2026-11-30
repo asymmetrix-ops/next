@@ -131,6 +131,13 @@ import {
   type CompanyFinancialMetricsCardRow,
 } from "@/lib/companyFinancialMetricsCard";
 import { CompanyFinancialsSection } from "@/components/company/CompanyFinancialsSection";
+import { CompanyCorporateTimeline } from "@/components/company/CompanyCorporateTimeline";
+import {
+  fetchCompanyHeadstats,
+  fetchCompanyTimeline,
+  type CompanyHeadstats,
+  type CompanyTimeline,
+} from "@/lib/companyTimeline";
 import { FinancialIntelligenceWorkspace } from "@/app/financial-intelligence/FinancialIntelligenceWorkspace";
 import {
   isCompanyMcpPopulated,
@@ -1303,8 +1310,10 @@ const CompanyDetail = () => {
   const [transactionStatusLabel, setTransactionStatusLabel] = useState<string>("");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [activeProfileTab, setActiveProfileTab] = useState<
-    "Summary" | "News" | "Insights & Analysis" | "Financials" | "Financial Intelligence"
+    "Summary" | "News" | "Insights & Analysis" | "Financials" | "Financial Intelligence" | "Corporate Timeline"
   >("Financials");
+  const [companyTimeline, setCompanyTimeline] = useState<CompanyTimeline | null>(null);
+  const [companyHeadstats, setCompanyHeadstats] = useState<CompanyHeadstats | null>(null);
   const [peersAndTargets, setPeersAndTargets] =
     useState<PeersAndTargetsResponse | null>(null);
   const peersCompanyId = company?.id ?? null;
@@ -2248,8 +2257,28 @@ const CompanyDetail = () => {
     }
   }, [showFinancialsTab, activeProfileTab]);
 
+  useEffect(() => {
+    const id = company?.id;
+    setCompanyTimeline(null);
+    setCompanyHeadstats(null);
+    if (!id) return;
+    let live = true;
+    fetchCompanyTimeline(id).then((t) => live && setCompanyTimeline(t));
+    fetchCompanyHeadstats(id).then((h) => live && setCompanyHeadstats(h));
+    return () => {
+      live = false;
+    };
+  }, [company?.id]);
+
+  const showTimelineTab = (companyTimeline?.counts.total ?? 0) > 0;
+  useEffect(() => {
+    if (activeProfileTab === "Corporate Timeline" && companyTimeline && !showTimelineTab) {
+      setActiveProfileTab("Summary");
+    }
+  }, [activeProfileTab, companyTimeline, showTimelineTab]);
+
   const companyProfileSubnavTabs = useMemo(() => {
-    const tabs: Array<"Summary" | "News" | "Insights & Analysis" | "Financials" | "Financial Intelligence"> = [
+    const tabs: Array<"Summary" | "News" | "Insights & Analysis" | "Financials" | "Financial Intelligence" | "Corporate Timeline"> = [
       "Summary",
     ];
     if (showNews) tabs.push("News");
@@ -2258,13 +2287,14 @@ const CompanyDetail = () => {
     if (!hideFinancials && hasFinancialMetricsCardData(financialMetricsCardRows)) {
       tabs.push("Financial Intelligence");
     }
+    if (showTimelineTab) tabs.push("Corporate Timeline");
     return tabs.map((tab) => ({
       id: tab,
       label: tab,
       ...(tab === "News" && newsSummary ? { count: newsSummary.total } : {}),
       ...(tab === "Insights & Analysis" ? { count: insightsTabTotal } : {}),
     }));
-  }, [showFinancialsTab, hideFinancials, financialMetricsCardRows, showNews, newsSummary, showInsightsTab, insightsTabTotal]);
+  }, [showFinancialsTab, hideFinancials, financialMetricsCardRows, showNews, newsSummary, showInsightsTab, insightsTabTotal, showTimelineTab]);
 
   const openProfileTab = useCallback((tab: "Financials" | "Financial Intelligence") => {
     setActiveProfileTab(tab);
@@ -3885,6 +3915,13 @@ const CompanyDetail = () => {
               incomeStatementRows={normalizedIncomeStatements}
               incomeStatementHistoryRows={normalizedIncomeStatementHistory}
               hideEmptyCards
+            />
+          ) : activeProfileTab === "Corporate Timeline" && companyTimeline && company?.id ? (
+            <CompanyCorporateTimeline
+              companyId={company.id}
+              companyName={company.name?.trim() || "Company"}
+              timeline={companyTimeline}
+              headstats={companyHeadstats}
             />
           ) : activeProfileTab === "Financial Intelligence" ? (
             <FinancialIntelligenceWorkspace
