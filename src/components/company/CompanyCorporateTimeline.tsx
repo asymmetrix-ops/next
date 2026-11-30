@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { scaleTime } from "d3-scale";
-import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
+import { ArrowUpTrayIcon, CheckIcon, FunnelIcon } from "@heroicons/react/24/outline";
 import {
   CARD_HEADER_BAR_STYLE,
   CARD_TITLE_STYLE,
@@ -686,6 +686,7 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
     undisclosed: true,
   });
   const [view, setView] = useState<"timeline" | "table">("timeline");
+  const [hoverPill, setHoverPill] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(900);
 
@@ -798,39 +799,113 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
           </div>
         </div>
 
-        <div style={{ padding: "12px 14px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {pills.map((p) => {
-            const count = timeline.counts[p.key];
-            const active = on[p.key];
-            return (
+        <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                fontSize: 12,
+                fontWeight: 700,
+                color: T.muted,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                marginRight: 4,
+              }}
+            >
+              <FunnelIcon width={14} height={14} aria-hidden />
+              Filter
+            </span>
+            {pills.map((p) => {
+              const count = timeline.counts[p.key];
+              const active = on[p.key];
+              const hovered = hoverPill === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={active}
+                  title={active ? `Hide ${p.label.toLowerCase()} on the chart` : `Show ${p.label.toLowerCase()} on the chart`}
+                  onClick={() => setOn((s) => ({ ...s, [p.key]: !s[p.key] }))}
+                  onMouseEnter={() => setHoverPill(p.key)}
+                  onMouseLeave={() => setHoverPill(null)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 12px 6px 8px",
+                    borderRadius: 999,
+                    border: `1.5px ${p.dashed ? "dashed" : "solid"} ${active || hovered ? p.color : T.hair}`,
+                    background: active
+                      ? `color-mix(in srgb, ${p.color} ${hovered ? 20 : 13}%, transparent)`
+                      : hovered
+                        ? T.inset
+                        : "transparent",
+                    color: active ? T.ink : T.muted,
+                    fontFamily: T.sans,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    boxShadow: hovered ? "0 1px 4px rgba(0,0,0,0.12)" : "none",
+                    transition: "background 120ms, border-color 120ms, box-shadow 120ms",
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 16,
+                      height: 16,
+                      borderRadius: 4,
+                      border: `1.5px solid ${active ? p.color : T.faint}`,
+                      background: active ? p.color : "transparent",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {active ? <CheckIcon width={11} height={11} strokeWidth={3.5} color="#fff" /> : null}
+                  </span>
+                  <span style={{ textDecoration: active ? "none" : "line-through" }}>{p.label}</span>
+                  <span
+                    style={{
+                      background: active ? p.color : T.inset,
+                      color: active ? "#fff" : T.muted,
+                      borderRadius: 999,
+                      padding: "0 7px",
+                      fontSize: 11.5,
+                      lineHeight: "18px",
+                    }}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+            {Object.values(on).some((v) => !v) ? (
               <button
-                key={p.key}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setOn((s) => ({ ...s, [p.key]: !s[p.key] }))}
+                onClick={() => setOn({ acquisition: true, merger: true, funding: true, undisclosed: true })}
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "5px 11px",
-                  borderRadius: 999,
-                  border: `1.5px ${p.dashed ? "dashed" : "solid"} ${active ? p.color : T.hair}`,
-                  background: active ? `color-mix(in srgb, ${p.color} 12%, transparent)` : "transparent",
-                  color: active ? T.ink : T.faint,
-                  fontFamily: T.sans,
+                  background: "none",
+                  border: "none",
+                  color: T.azure,
                   fontSize: 12.5,
                   fontWeight: 600,
                   cursor: "pointer",
+                  textDecoration: "underline",
                 }}
               >
-                <span style={{ width: 8, height: 8, borderRadius: 999, background: active ? p.color : T.faint }} />
-                {p.label} {count}
+                Show all
               </button>
-            );
-          })}
-          <span style={{ fontSize: 11.5, color: T.muted, marginLeft: "auto" }}>
-            Bubble area scaled within each category — acquisitions compare with acquisitions, rounds with rounds
-          </span>
+            ) : null}
+          </div>
+          <div style={{ fontSize: 11.5, color: T.muted }}>
+            Click a type to show or hide it on the chart. Bubble area is scaled within each category — acquisitions
+            compare with acquisitions, rounds with rounds.
+          </div>
         </div>
 
         <div ref={wrapRef} style={{ padding: "0 4px 8px", overflowX: "auto" }}>
