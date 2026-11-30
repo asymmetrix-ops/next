@@ -751,6 +751,25 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
     );
   };
 
+  // Reconcile the headline total with what the chart can plot.
+  const totalEvents = headstats?.corporate_events.total ?? allEvents?.length ?? timeline.items.length;
+  const plottedIds = new Set(timeline.items.map((i) => i.id));
+  const otherByType = new Map<string, number>();
+  for (const e of allEvents ?? []) {
+    if (plottedIds.has(e.id)) continue;
+    const t = e.deal_type || "Other";
+    otherByType.set(t, (otherByType.get(t) ?? 0) + 1);
+  }
+  const otherCount = Math.max(0, totalEvents - timeline.items.length);
+  const otherBreakdown = Array.from(otherByType.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, n]) => `${n} ${t}`)
+    .join(", ");
+  const coverageNote =
+    otherCount > 0
+      ? `Chart plots ${timeline.items.length} of ${totalEvents} corporate events (acquisitions, mergers and funding rounds). ${otherCount} other event${otherCount === 1 ? "" : "s"}${otherBreakdown ? ` (${otherBreakdown})` : ""} ${otherCount === 1 ? "is" : "are"} not plotted — see the Corporate Events table below.`
+      : `All ${totalEvents} corporate events are plotted.`;
+
   const pills: { key: TimelineCategory | "undisclosed"; label: string; color: string; dashed?: boolean }[] = [
     { key: "acquisition", label: "Acquisition", color: TIMELINE_COLORS.acquisition },
     { key: "merger", label: "Merger", color: TIMELINE_COLORS.merger },
@@ -927,6 +946,9 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
                 Show all
               </button>
             ) : null}
+          </div>
+          <div style={{ fontSize: 12.5, color: T.body }}>
+            {coverageNote}
           </div>
           <div style={{ fontSize: 11.5, color: T.muted }}>
             Click a type to show or hide it on the chart. Bubble area is scaled within each category — acquisitions
