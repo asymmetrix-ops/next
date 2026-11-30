@@ -449,24 +449,15 @@ const pagerBtn = (disabled: boolean): React.CSSProperties => ({
 });
 
 function EventsTable({
-  companyId,
+  events,
   companyName,
 }: {
-  companyId: number;
+  events: TimelineTableEvent[] | null;
   companyName: string;
 }) {
-  const [events, setEvents] = useState<TimelineTableEvent[] | null>(null);
   const [newestFirst, setNewestFirst] = useState(true);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
-
-  useEffect(() => {
-    let live = true;
-    fetchAllCompanyEvents(companyId).then((e) => live && setEvents(e));
-    return () => {
-      live = false;
-    };
-  }, [companyId]);
 
   const sorted = useMemo(() => {
     const list = [...(events ?? [])];
@@ -687,6 +678,15 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
   });
   const [view, setView] = useState<"timeline" | "table">("timeline");
   const [hoverPill, setHoverPill] = useState<string | null>(null);
+  const [allEvents, setAllEvents] = useState<TimelineTableEvent[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetchAllCompanyEvents(companyId).then((e) => live && setAllEvents(e));
+    return () => {
+      live = false;
+    };
+  }, [companyId]);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(900);
 
@@ -707,23 +707,49 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
     [timeline.items, on]
   );
 
-  const exportChartCsv = () =>
-    downloadCsvContent(
-      buildCsvContent(
-        ["Date", "Type", "Event", "Counterparties", "Value (USD m)", "Value", "Value basis", "Source"],
-        visible.map((i) => [
+  // CSV covers every published event (all types), not just the bubbles on the chart,
+  // so it matches the table; chart items add the value fields and chart category.
+  const exportChartCsv = () => {
+    const byId = new Map(timeline.items.map((i) => [i.id, i]));
+    const events = allEvents ?? [];
+    const rows: string[][] = events.length
+      ? [...events]
+          .sort((a, b) => (a.announcement_date || "").localeCompare(b.announcement_date || ""))
+          .map((e) => {
+            const i = byId.get(e.id);
+            return [
+              e.announcement_date ?? "",
+              e.deal_type ?? "",
+              i?.category ?? "",
+              i?.title ?? "",
+              [...e.targets, ...e.buyers_investors, ...e.sellers].map((p) => p.name).join("; "),
+              i?.value_usd_m == null ? "" : String(i.value_usd_m),
+              i?.value_label ?? e.investment_display ?? "",
+              i?.value_kind ?? "",
+              e.ev_display ?? "",
+              i?.source_url ?? e.target_company?.counterparty_announcement_url ?? "",
+            ];
+          })
+      : timeline.items.map((i) => [
           i.date,
           i.deal_type,
+          i.category,
           i.title,
           i.counterparties.map((c) => c.name).join("; "),
           i.value_usd_m == null ? "" : String(i.value_usd_m),
           i.value_label,
           i.value_kind,
+          "",
           i.source_url ?? "",
-        ])
+        ]);
+    downloadCsvContent(
+      buildCsvContent(
+        ["Date", "Type", "Chart category", "Event", "Parties", "Value (USD m)", "Value", "Value basis", "Est. EV", "Source"],
+        rows
       ),
-      `${companyName}_timeline`.replace(/\s+/g, "_")
+      `${companyName}_corporate_events`.replace(/\s+/g, "_")
     );
+  };
 
   const pills: { key: TimelineCategory | "undisclosed"; label: string; color: string; dashed?: boolean }[] = [
     { key: "acquisition", label: "Acquisition", color: TIMELINE_COLORS.acquisition },
@@ -944,7 +970,7 @@ export function CompanyCorporateTimeline({ companyId, companyName, timeline, hea
         ) : null}
       </div>
 
-      <EventsTable companyId={companyId} companyName={companyName} />
+      <EventsTable events={allEvents} companyName={companyName} />
     </div>
   );
 }
