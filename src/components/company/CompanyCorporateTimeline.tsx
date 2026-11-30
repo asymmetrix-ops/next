@@ -154,7 +154,68 @@ function categoryOfEvent(dealType: string | null): TimelineCategory | null {
 
 // ───────────────────────── Bubble chart ─────────────────────────
 
-type Placed = { item: TimelineItem; x: number; r: number; level: number };
+type Node = { item: TimelineItem; x: number; r: number; d: number };
+type Box = { x0: number; x1: number; d0: number; d1: number };
+type Label = { node: Node; level: number; anchorD: number; boxX: number };
+
+const LABEL_H = 30;
+const LEVEL_STEP = 36;
+const MAX_LEVEL = 3;
+
+const overlaps = (a: Box, b: Box) =>
+  a.x0 < b.x1 && a.x1 > b.x0 && a.d0 < b.d1 && a.d1 > b.d0;
+const nodeBox = (n: Node): Box => ({ x0: n.x - n.r, x1: n.x + n.r, d0: n.d - n.r, d1: n.d + n.r });
+
+/** Stack overlapping bubbles outwards from the axis, then place as many callouts as fit. */
+function layoutLane(
+  laneItems: TimelineItem[],
+  x: (d: Date) => number,
+  radius: (i: TimelineItem) => number,
+  labelW: number,
+  chartW: number
+): { nodes: Node[]; labels: Label[]; extent: number } {
+  const nodes: Node[] = [];
+  for (const item of [...laneItems].sort((a, b) => a.date.localeCompare(b.date))) {
+    const px = x(new Date(item.date));
+    const r = radius(item);
+    let d = 12 + r;
+    for (let guard = 0; guard < 200; guard++) {
+      const clash = nodes.find((n) => Math.hypot(n.x - px, n.d - d) < n.r + r + 2);
+      if (!clash) break;
+      const dx = clash.x - px;
+      d = clash.d + Math.sqrt(Math.max(0, (clash.r + r + 2) ** 2 - dx * dx)) + 0.5;
+    }
+    nodes.push({ item, x: px, r, d });
+  }
+
+  const taken: Box[] = [];
+  const labels: Label[] = [];
+  const order = [...nodes].sort(
+    (a, b) => b.r - a.r || a.item.date.localeCompare(b.item.date)
+  );
+  for (const n of order) {
+    const boxX = Math.min(Math.max(n.x - labelW / 2, 0), chartW - labelW);
+    for (let level = 0; level <= MAX_LEVEL; level++) {
+      const anchorD = n.d + n.r + 8 + level * LEVEL_STEP;
+      const box: Box = { x0: boxX, x1: boxX + labelW, d0: anchorD, d1: anchorD + LABEL_H };
+      const leader: Box = { x0: n.x - 1, x1: n.x + 1, d0: n.d + n.r, d1: anchorD };
+      const blocked =
+        taken.some((t) => overlaps(box, t)) ||
+        nodes.some((o) => o !== n && (overlaps(box, nodeBox(o)) || overlaps(leader, nodeBox(o))));
+      if (!blocked) {
+        taken.push(box, leader);
+        labels.push({ node: n, level, anchorD, boxX });
+        break;
+      }
+    }
+  }
+  const extent = Math.max(
+    60,
+    ...nodes.map((n) => n.d + n.r + 8),
+    ...labels.map((l) => l.anchorD + LABEL_H + 8)
+  );
+  return { nodes, labels, extent };
+}
 
 function BubbleChart({
   timeline,
@@ -167,11 +228,12 @@ function BubbleChart({
 }) {
   const [hover, setHover] = useState<{ item: TimelineItem; x: number; y: number } | null>(null);
   const compact = width < 560;
-  const rMax = compact ? 22 : 34;
-  const labelW = compact ? 96 : 150;
+  const rMax = compact ? 24 : 40;
+  const rMin = compact ? 10 : 12;
+  const labelW = compact ? 104 : 150;
   const padX = compact ? 16 : 40;
-  const H = compact ? 360 : 420;
-  const axisY = H / 2;
+  // Dense timelines get a wider, horizontally scrollable canvas.
+  const W = items.length > 12 ? Math.max(width, 1400) : width;
 
   const dates = [
     ...(timeline.range.start ? [timeline.range.start] : []),
@@ -181,96 +243,131 @@ function BubbleChart({
   const start = new Date(Math.min(...dates.map((d) => d.getTime())));
   start.setMonth(start.getMonth() - 3);
   const end = new Date(timeline.range.end);
-  const x = scaleTime().domain([start, end]).range([padX, Math.max(width - padX, padX + 10)]);
+  const x = scaleTime().domain([start, end]).range([padX, Math.max(W - padX, padX + 10)]);
 
-  const placeLane = (lane: "above" | "below"): Placed[] => {
-    const laneItems = items.filter((i) => i.lane === lane).sort((a, b) => a.date.localeCompare(b.date));
-    const lastEnd: number[] = [-Infinity, -Infinity, -Infinity];
-    return laneItems.map((item) => {
-      const px = x(new Date(item.date));
-      const r =
-        item.size_ratio == null
-          ? compact ? 11 : 14
-          : Math.max(compact ? 11 : 14, rMax * Math.sqrt(item.size_ratio));
-      let level = lastEnd.findIndex((e) => px - labelW / 2 > e);
-      if (level === -1) level = lastEnd.indexOf(Math.min(...lastEnd));
-      lastEnd[level] = px + labelW / 2;
-      return { item, x: px, r, level };
+  const radius = (i: TimelineItem) =>
+    i.size_ratio == null ? rMin : Math.max(rMin, rMax * Math.sqrt(i.size_ratio));
+
+  const above = useMemo(
+    () => layoutLane(items.filter((i) => i.lane === "above"), x, radius, labelW, W),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, W, labelW, rMax, rMin, timeline.range.end]
+  );
+  const below = useMemo(
+    () => layoutLane(items.filter((i) => i.lane === "below"), x, radius, labelW, W),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, W, labelW, rMax, rMin, timeline.range.end]
+  );
+
+  const TOP = 30;
+  const BOTTOM = 26;
+  const axisY = TOP + above.extent;
+  const H = axisY + below.extent + BOTTOM;
+  const yOf = (lane: "above" | "below", d: number) => (lane === "above" ? axisY - d : axisY + d);
+
+  const renderLane = (lane: "above" | "below", L: ReturnType<typeof layoutLane>) => {
+    const dir = lane === "above" ? -1 : 1;
+    const labelled = new Map(L.labels.map((l) => [l.node.item.id, l]));
+    return L.nodes.map((n) => {
+      const { item, r } = n;
+      const color = TIMELINE_COLORS[item.category];
+      const nd = item.value_kind === "undisclosed";
+      const cy = yOf(lane, n.d);
+      const lab = labelled.get(item.id);
+      const inside = r >= 17 && item.value_label.length * 6.2 < r * 2 - 4;
+      return (
+        <g
+          key={item.id}
+          onMouseEnter={() => setHover({ item, x: n.x, y: cy })}
+          onMouseLeave={() => setHover(null)}
+        >
+          {lab ? (
+            <>
+              <line
+                x1={n.x}
+                x2={n.x}
+                y1={cy + dir * r}
+                y2={yOf(lane, lab.anchorD)}
+                stroke={color}
+                strokeOpacity={0.5}
+              />
+              <text
+                x={lab.boxX + labelW / 2}
+                y={yOf(lane, lab.anchorD) + (lane === "above" ? -LABEL_H + 12 : 12)}
+                textAnchor="middle"
+                fontSize={11.5}
+                fontWeight={600}
+                fill={T.ink}
+              >
+                {trunc(item.title, compact ? 17 : 25)}
+              </text>
+              <text
+                x={lab.boxX + labelW / 2}
+                y={yOf(lane, lab.anchorD) + (lane === "above" ? -LABEL_H + 25 : 25)}
+                textAnchor="middle"
+                fontSize={10.5}
+                fill={T.muted}
+              >
+                {item.date_display} · {item.value_label}
+              </text>
+            </>
+          ) : null}
+          <circle
+            cx={n.x}
+            cy={cy}
+            r={r}
+            fill={color}
+            fillOpacity={nd ? 0.12 : 0.85}
+            stroke={nd ? color : T.panel}
+            strokeWidth={nd ? 1.5 : 1}
+            strokeDasharray={nd ? "4 3" : undefined}
+            style={{ cursor: "default" }}
+          />
+          {inside ? (
+            <text x={n.x} y={cy + 3.5} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#fff" pointerEvents="none">
+              {item.value_label}
+            </text>
+          ) : null}
+        </g>
+      );
     });
   };
-  const placed = [...placeLane("above"), ...placeLane("below")];
 
   return (
-    <div style={{ position: "relative" }}>
-      <svg width={width} height={H} role="img" aria-label="Corporate events timeline" style={{ display: "block" }}>
-        {x.ticks(Math.max(2, Math.floor(width / 90))).map((t, i) => (
+    <div style={{ position: "relative", width: W }}>
+      <svg width={W} height={H} role="img" aria-label="Corporate events timeline" style={{ display: "block" }}>
+        {x.ticks(Math.max(2, Math.floor(W / 90))).map((t, i) => (
           <g key={i}>
-            <line x1={x(t)} x2={x(t)} y1={16} y2={H - 28} stroke={T.hair} strokeDasharray="2 4" />
-            <text x={x(t)} y={H - 10} textAnchor="middle" fontSize={11} fill={T.muted}>
+            <line x1={x(t)} x2={x(t)} y1={TOP - 12} y2={H - BOTTOM} stroke={T.hair} strokeDasharray="2 4" />
+            <text x={x(t)} y={H - 8} textAnchor="middle" fontSize={11} fill={T.muted}>
               {t.getFullYear()}
             </text>
           </g>
         ))}
-        <line x1={padX} x2={width - padX} y1={axisY} y2={axisY} stroke={T.divider} strokeWidth={1.5} />
+        <line x1={padX} x2={W - padX} y1={axisY} y2={axisY} stroke={T.divider} strokeWidth={1.5} />
 
         {timeline.milestones.map((m) => {
           const mx = x(new Date(m.date));
+          const right = mx > W - 160;
           return (
             <g key={`m${m.id}`}>
-              <line x1={mx} x2={mx} y1={26} y2={H - 28} stroke={MILESTONE_COLOR} strokeDasharray="5 4" />
+              <line x1={mx} x2={mx} y1={TOP - 6} y2={H - BOTTOM} stroke={MILESTONE_COLOR} strokeDasharray="5 4" />
               <text
-                x={mx + 4}
-                y={20}
+                x={mx + (right ? -4 : 4)}
+                y={TOP - 14}
                 fontSize={11}
                 fontWeight={600}
                 fill={MILESTONE_COLOR}
-                textAnchor={mx > width - 120 ? "end" : "start"}
-                dx={mx > width - 120 ? -8 : 0}
+                textAnchor={right ? "end" : "start"}
               >
-                {trunc(`${m.label} · ${m.date_display}`, 28)}
+                {trunc(`${m.label} · ${m.date_display}`, 30)}
               </text>
             </g>
           );
         })}
 
-        {placed.map(({ item, x: px, r, level }) => {
-          const color = TIMELINE_COLORS[item.category];
-          const nd = item.value_kind === "undisclosed";
-          const dir = item.lane === "above" ? -1 : 1;
-          const cy = axisY + dir * (r + 10);
-          const lineLen = 22 + level * 34;
-          const ty = cy + dir * (r + lineLen);
-          const anchor = px < labelW / 2 ? "start" : px > width - labelW / 2 ? "end" : "middle";
-          return (
-            <g
-              key={item.id}
-              onMouseEnter={() => setHover({ item, x: px, y: cy })}
-              onMouseLeave={() => setHover(null)}
-              style={{ cursor: "default" }}
-            >
-              <line x1={px} x2={px} y1={cy + dir * r} y2={ty} stroke={color} strokeOpacity={0.5} />
-              <circle
-                cx={px}
-                cy={cy}
-                r={r}
-                fill={color}
-                fillOpacity={nd ? 0.12 : 0.85}
-                stroke={color}
-                strokeWidth={nd ? 1.5 : 0}
-                strokeDasharray={nd ? "4 3" : undefined}
-              />
-              <text x={px} y={cy + 3.5} textAnchor="middle" fontSize={compact ? 9.5 : 11} fontWeight={700} fill={nd ? color : "#fff"}>
-                {item.value_label}
-              </text>
-              <text x={px} y={ty + (dir === 1 ? 12 : -16)} textAnchor={anchor} fontSize={11.5} fontWeight={600} fill={T.ink}>
-                {trunc(item.title, compact ? 16 : 24)}
-              </text>
-              <text x={px} y={ty + (dir === 1 ? 25 : -3)} textAnchor={anchor} fontSize={11} fill={T.muted}>
-                {item.date_display} · {item.value_label}
-              </text>
-            </g>
-          );
-        })}
+        {renderLane("above", above)}
+        {renderLane("below", below)}
         <text x={padX} y={axisY - 6} fontSize={10.5} fill={T.faint}>M&amp;A</text>
         <text x={padX} y={axisY + 16} fontSize={10.5} fill={T.faint}>Funding</text>
       </svg>
@@ -279,8 +376,8 @@ function BubbleChart({
         <div
           style={{
             position: "absolute",
-            left: Math.min(Math.max(hover.x, 110), width - 110),
-            top: Math.max(hover.y - 8, 0),
+            left: Math.min(Math.max(hover.x, 120), W - 120),
+            top: Math.max(hover.y - 14, 0),
             transform: "translate(-50%, -100%)",
             background: T.ink,
             color: T.paper,
@@ -302,7 +399,9 @@ function BubbleChart({
             Value: {hover.item.value_label}
             {hover.item.value_kind === "estimated" ? " (est.)" : ""}
           </div>
-          {hover.item.source_url ? <div>Source: {hover.item.source_url.replace(/^https?:\/\//, "").split("/")[0]}</div> : null}
+          {hover.item.source_url ? (
+            <div>Source: {hover.item.source_url.replace(/^https?:\/\//, "").split("/")[0]}</div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -336,6 +435,19 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+const EVENTS_PAGE_SIZE = 10;
+
+const pagerBtn = (disabled: boolean): React.CSSProperties => ({
+  padding: "5px 10px",
+  borderRadius: T.r,
+  border: `1px solid ${T.hair}`,
+  background: T.panel,
+  color: disabled ? T.faint : T.body,
+  fontFamily: T.sans,
+  fontSize: 12.5,
+  cursor: disabled ? "default" : "pointer",
+});
+
 function EventsTable({
   companyId,
   companyName,
@@ -346,6 +458,7 @@ function EventsTable({
   const [events, setEvents] = useState<TimelineTableEvent[] | null>(null);
   const [newestFirst, setNewestFirst] = useState(true);
   const [open, setOpen] = useState<Set<number>>(new Set());
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let live = true;
@@ -363,6 +476,10 @@ function EventsTable({
     });
     return list;
   }, [events, newestFirst]);
+
+  const pageCount = Math.max(1, Math.ceil(sorted.length / EVENTS_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = sorted.slice((safePage - 1) * EVENTS_PAGE_SIZE, safePage * EVENTS_PAGE_SIZE);
 
   const exportCsv = () =>
     downloadCsvContent(
@@ -392,7 +509,10 @@ function EventsTable({
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           <Segmented
             value={newestFirst ? "new" : "old"}
-            onChange={(v) => setNewestFirst(v === "new")}
+            onChange={(v) => {
+              setNewestFirst(v === "new");
+              setPage(1);
+            }}
             options={[
               { id: "new", label: "Newest first" },
               { id: "old", label: "Oldest first" },
@@ -404,7 +524,7 @@ function EventsTable({
       {events === null ? (
         <div style={{ padding: 16, color: T.muted, fontSize: 13 }}>Loading…</div>
       ) : (
-        sorted.map((e) => {
+        pageRows.map((e) => {
           const isOpen = open.has(e.id);
           const cat = categoryOfEvent(e.deal_type);
           const color = cat ? TIMELINE_COLORS[cat] : T.muted;
@@ -523,6 +643,35 @@ function EventsTable({
           );
         })
       )}
+      {events && sorted.length > EVENTS_PAGE_SIZE ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            flexWrap: "wrap",
+            padding: "10px 14px",
+            borderTop: `1px solid ${T.hair}`,
+            fontSize: 12.5,
+            color: T.muted,
+          }}
+        >
+          <span>
+            Showing {(safePage - 1) * EVENTS_PAGE_SIZE + 1}–
+            {Math.min(safePage * EVENTS_PAGE_SIZE, sorted.length)} of {sorted.length}
+          </span>
+          <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+            <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} style={pagerBtn(safePage <= 1)}>
+              Previous
+            </button>
+            Page {safePage} of {pageCount}
+            <button type="button" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)} style={pagerBtn(safePage >= pageCount)}>
+              Next
+            </button>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
