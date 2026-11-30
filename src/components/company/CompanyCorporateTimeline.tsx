@@ -27,11 +27,6 @@ type Props = {
   headstats: CompanyHeadstats | null;
 };
 
-const CATEGORY_LABEL: Record<TimelineCategory, string> = {
-  acquisition: "Acquisition",
-  merger: "Merger",
-  funding: "Funding round",
-};
 const MILESTONE_COLOR = "#d97706";
 
 const cardStyle: React.CSSProperties = {
