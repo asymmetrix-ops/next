@@ -34,6 +34,8 @@ const COL_GAP = 2;
 const ROW_PAD = "6px 10px";
 const ENTITY_FLAG_SIZE_PX = COUNTRY_FLAG_INLINE_SIZE_PX * 1.5;
 
+const NOT_DA_TOOLTIP = "Not a Data & Analytics company";
+
 function renderPartyNameWithFlag({
   name,
   href,
@@ -86,6 +88,7 @@ function renderPartyNameWithFlag({
 
   return (
     <span
+      title={NOT_DA_TOOLTIP}
       style={{
         fontSize: 12,
         minWidth: 0,

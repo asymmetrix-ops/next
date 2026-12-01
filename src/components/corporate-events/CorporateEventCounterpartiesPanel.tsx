@@ -161,6 +161,7 @@ export function CorporateEventCounterpartiesPanel({ counterparties }: Props) {
                       </Link>
                     ) : (
                       <span
+                        title="Not a Data & Analytics company"
                         style={{
                           fontSize: 12,
                           minWidth: 0,
