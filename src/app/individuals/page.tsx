@@ -34,7 +34,6 @@ import { useEntitySelection } from "@/components/search/useEntitySelection";
 import { collectAllIndividualIds } from "@/lib/listExport/individualsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
 import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
-import { collectAllIndividualIds } from "@/lib/listExport/individualsListExport";
 import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useIndividualsAPI = () => {

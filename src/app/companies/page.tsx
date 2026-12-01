@@ -49,7 +49,6 @@ import { useEntitySelection } from "@/components/search/useEntitySelection";
 import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
 import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
-import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
 import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useCompaniesAPI = (

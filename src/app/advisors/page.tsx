@@ -32,7 +32,6 @@ import { useEntitySelection } from "@/components/search/useEntitySelection";
 import { collectAllAdvisorIds } from "@/lib/listExport/advisorsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
 import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
-import { collectAllAdvisorIds } from "@/lib/listExport/advisorsListExport";
 import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useAdvisorsAPI = () => {

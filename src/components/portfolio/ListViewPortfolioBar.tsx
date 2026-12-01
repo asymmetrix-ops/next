@@ -541,19 +541,7 @@ export function ListViewPortfolioBar({
           name: suggestSavedFilterName(entityPlural, filters ?? {}),
           filters: stripNonFilterKeys(filters ?? {}),
         }}
-        onSaveFiltersForSync={
-          entityType === "company"
-            ? async (listName) => {
-                const created = await createSavedFilter({
-                  entityType,
-                  name: listName,
-                  filters: stripNonFilterKeys(filters ?? {}),
-                });
-                void refresh();
-                return created.id ?? null;
-              }
-            : undefined
-        }
+        canKeepSynced={entityType === "company"}
       />
     </>
   );

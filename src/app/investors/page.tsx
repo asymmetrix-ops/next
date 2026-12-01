@@ -36,7 +36,6 @@ import { useEntitySelection } from "@/components/search/useEntitySelection";
 import { collectAllInvestorIds } from "@/lib/listExport/investorsListExport";
 import type { ListExportRequest } from "@/lib/listExport/types";
 import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
-import { collectAllInvestorIds } from "@/lib/listExport/investorsListExport";
 import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 const useInvestorsAPI = () => {

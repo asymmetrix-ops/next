@@ -28,6 +28,14 @@ type BulkAddToPortfolioModalProps = {
   resultCount?: number;
   /** Saved filters this action came from; the new list is linked to them. */
   savedFilterId?: number | null;
+  /** Filters the resolved ids came from; stored on the list as its source. */
+  filtersSource?: { name?: string | null; filters: Record<string, unknown> };
+  /**
+   * When given (company lists only), "Create new list" offers "Keep this list
+   * updated". It must save the current filters and return the saved filter id.
+   */
+  /** Show "Keep this list updated" (the filters are sent once, with the list). */
+  canKeepSynced?: boolean;
   onComplete?: () => void;
 };
 
@@ -50,6 +58,8 @@ export function BulkAddToPortfolioModal({
   resolveEntityIds,
   resultCount,
   savedFilterId,
+  filtersSource,
+  canKeepSynced,
   onComplete,
 }: BulkAddToPortfolioModalProps) {
   const fetchPortfolio = usePortfolioStore((s) => s.fetchPortfolio);
@@ -62,6 +72,7 @@ export function BulkAddToPortfolioModal({
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState<BulkProgress | null>(null);
 
+  const [keepSynced, setKeepSynced] = useState(false);
   const [confirmLarge, setConfirmLarge] = useState(false);
   const [pendingIds, setPendingIds] = useState<number[]>([]);
   const count = resolveEntityIds ? resultCount ?? 0 : companyIds.length;
@@ -75,6 +86,7 @@ export function BulkAddToPortfolioModal({
     setProgress(null);
     setSubmitting(false);
     setConfirmLarge(false);
+    setKeepSynced(false);
 
     setListsLoading(true);
     fetchUserListsFromXano()
@@ -165,12 +177,30 @@ export function BulkAddToPortfolioModal({
   const runAdd = async (ids: number[], action: BulkPortfolioAction) => {
     setSubmitting(true);
     try {
+      const wantsSync =
+        keepSynced &&
+        action.mode === "new_list" &&
+        Boolean(canKeepSynced) &&
+        Boolean(filtersSource);
+      // A synced list gets its own copy of the filters from the server; otherwise no link.
+      const linkedFilterId = wantsSync ? null : savedFilterId ?? null;
       const result = await bulkAddEntitiesToPortfolio(
         entityType,
         ids,
         action,
         setProgress,
-        { savedFilterId }
+        {
+          savedFilterId: linkedFilterId,
+          keepSynced: wantsSync,
+          filters: wantsSync ? filtersSource?.filters : undefined,
+          source:
+            resolveEntityIds && filtersSource
+              ? {
+                  ...filtersSource,
+                  savedFilterId: linkedFilterId,
+                }
+              : undefined,
+        }
       );
 
       await fetchPortfolio();
@@ -324,6 +354,21 @@ export function BulkAddToPortfolioModal({
               <p className="text-xs text-gray-500 mt-0.5">
                 Create a list and add all of them to it.
               </p>
+              {mode === "new_list" && canKeepSynced && (
+                <label className="mt-3 flex items-center gap-2 text-sm text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={keepSynced}
+                    onChange={(e) => setKeepSynced(e.target.checked)}
+                    disabled={submitting}
+                    className="rounded"
+                  />
+                  Keep this list updated
+                  <span className="text-xs text-gray-500">
+                    (new matching {plural} are added automatically)
+                  </span>
+                </label>
+              )}
               {mode === "new_list" && (
                 <input
                   type="text"
