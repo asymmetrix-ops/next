@@ -63,10 +63,23 @@ const useCompaniesAPI = (
   const lastRequestIdRef = useRef(0);
   const lastCountsRequestIdRef = useRef(0);
   const countsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentFiltersRef = useRef<Filters | undefined>(undefined);
+  // Seed initial filters synchronously so the very first list request can start
+  // on mount (from CompanySection) without waiting for auth to resolve — the
+  // server action reads the auth cookie itself and resolves guest/contributor.
+  const [initialFilters] = useState<Filters>(() =>
+    urlBootstrap?.filterBarState
+      ? (buildCompaniesSearchPayload({
+          state: urlBootstrap.filterBarState,
+          primarySectors: [],
+          secondarySectors: [],
+          ownershipTypes: [],
+        }) as Filters)
+      : createDefaultFilters()
+  );
+  const currentFiltersRef = useRef<Filters | undefined>(initialFilters);
   const requestColumnsRef = useRef<string[]>([]);
   const [currentFilters, setCurrentFilters] = useState<Filters | undefined>(
-    undefined
+    initialFilters
   );
   const [pagination, setPagination] = useState({
     itemsReceived: 0,
@@ -217,19 +230,11 @@ const useCompaniesAPI = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preferredCurrencyId]);
 
+  // The initial fetch is triggered immediately by CompanySection once column
+  // prefs are read (no auth wait). Only MCP guests need a corrective refetch.
   useEffect(() => {
-    if (authLoading) return;
-    const initialFilters = isMcpGuest
-      ? buildMcpGuestCompaniesFilters()
-      : urlBootstrap?.filterBarState
-        ? buildCompaniesSearchPayload({
-            state: urlBootstrap.filterBarState,
-            primarySectors: [],
-            secondarySectors: [],
-            ownershipTypes: [],
-          })
-        : createDefaultFilters();
-    fetchCompanies(1, initialFilters);
+    if (authLoading || !isMcpGuest) return;
+    fetchCompanies(1, buildMcpGuestCompaniesFilters());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMcpGuest, authLoading]);
 
