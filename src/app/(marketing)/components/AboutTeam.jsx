@@ -60,7 +60,7 @@ const TEAM = [
   {
     name: "Sam Hicks",
     title: "Research Analyst",
-    blurb: "BSc Economics, University of Bath; previously at Megbuyte and Deloitte",
+    blurb: "Previously at Megabuyte and Deloitte",
     image: "/images/sam.jpeg",
     imageClassName: "scale-[1.75] object-[center_38%]",
     linkedin: "https://www.linkedin.com/in/samhicks/",
