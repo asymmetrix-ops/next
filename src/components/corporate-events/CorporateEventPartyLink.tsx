@@ -99,6 +99,28 @@ export const CountryFlagImg: React.FC<CountryFlagImgProps> = ({
   );
 };
 
+export const NOT_DA_TOOLTIP = "Not a Data & Analytics company";
+
+/** Small pill shown next to parties that are not Data & Analytics companies. */
+export const NonDaTag: React.FC = () => (
+  <span
+    title={NOT_DA_TOOLTIP}
+    style={{
+      flexShrink: 0,
+      fontSize: 10,
+      fontWeight: 600,
+      lineHeight: 1,
+      padding: "3px 6px",
+      borderRadius: 999,
+      border: "1px solid var(--t-hair)",
+      color: "var(--t-muted)",
+      whiteSpace: "nowrap",
+    }}
+  >
+    Non-D&A
+  </span>
+);
+
 type CorporateEventPartyLinkProps = {
   name: string;
   href?: string | null;

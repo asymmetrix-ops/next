@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { resolveCompanyLogoSrc } from "@/lib/companyLogo";
-import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
+import { CountryFlagImg, NonDaTag } from "@/components/corporate-events/CorporateEventPartyLink";
 import { COUNTRY_FLAG_INLINE_SIZE_PX } from "@/lib/dealRadar";
 import {
   profileTableCellStyle,
@@ -18,6 +18,7 @@ export type CorporateEventCounterpartyRow = {
   role: string;
   logo?: string;
   href?: string;
+  isDataAnalytics?: boolean;
   hqIso2?: string | null;
   individuals: Array<{ id: number; name: string }>;
 };
@@ -161,7 +162,6 @@ export function CorporateEventCounterpartiesPanel({ counterparties }: Props) {
                       </Link>
                     ) : (
                       <span
-                        title="Not a Data & Analytics company"
                         style={{
                           fontSize: 12,
                           minWidth: 0,
@@ -185,6 +185,7 @@ export function CorporateEventCounterpartiesPanel({ counterparties }: Props) {
                         ) : null}
                       </span>
                     )}
+                    {cp.isDataAnalytics === false ? <NonDaTag /> : null}
                   </div>
                   <div
                     style={{

@@ -514,6 +514,7 @@ const CorporateEventDetail = ({
       logo,
       individuals,
       href,
+      isDataAnalytics: isDA,
       hqIso2: nc
         ? readHqCountryIso2(nc as unknown as Record<string, unknown>)
         : null,
@@ -564,6 +565,7 @@ const CorporateEventDetail = ({
       role: a._advisor_role?.counterparty_status || "Advisor",
       advisedName: nc?.name || undefined,
       advisedHref,
+      advisedIsDataAnalytics: isDA,
       advisedHqIso2: nc
         ? readHqCountryIso2(nc as unknown as Record<string, unknown>)
         : null,

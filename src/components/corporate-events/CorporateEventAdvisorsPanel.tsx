@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { resolveCompanyLogoSrc } from "@/lib/companyLogo";
-import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
+import { CountryFlagImg, NonDaTag } from "@/components/corporate-events/CorporateEventPartyLink";
 import { COUNTRY_FLAG_INLINE_SIZE_PX } from "@/lib/dealRadar";
 import {
   profileTableCellStyle,
@@ -19,6 +19,7 @@ export type CorporateEventAdvisorRow = {
   role: string;
   advisedName?: string;
   advisedHref?: string;
+  advisedIsDataAnalytics?: boolean;
   advisedHqIso2?: string | null;
   href?: string;
   hqIso2?: string | null;
@@ -34,16 +35,16 @@ const COL_GAP = 2;
 const ROW_PAD = "6px 10px";
 const ENTITY_FLAG_SIZE_PX = COUNTRY_FLAG_INLINE_SIZE_PX * 1.5;
 
-const NOT_DA_TOOLTIP = "Not a Data & Analytics company";
-
 function renderPartyNameWithFlag({
   name,
   href,
   hqIso2,
+  isDataAnalytics,
 }: {
   name: string;
   href?: string;
   hqIso2?: string | null;
+  isDataAnalytics?: boolean;
 }) {
   const flagEl = hqIso2 ? (
     <CountryFlagImg iso2={hqIso2} size={ENTITY_FLAG_SIZE_PX} />
@@ -61,6 +62,7 @@ function renderPartyNameWithFlag({
         {name}
       </span>
       {flagEl}
+      {isDataAnalytics === false ? <NonDaTag /> : null}
     </>
   );
 
@@ -88,7 +90,6 @@ function renderPartyNameWithFlag({
 
   return (
     <span
-      title={NOT_DA_TOOLTIP}
       style={{
         fontSize: 12,
         minWidth: 0,
@@ -226,6 +227,7 @@ export function CorporateEventAdvisorsPanel({ advisors }: Props) {
                           name: advisor.advisedName,
                           href: advisor.advisedHref,
                           hqIso2: advisor.advisedHqIso2,
+                          isDataAnalytics: advisor.advisedIsDataAnalytics,
                         })
                       : "-"}
                   </div>
