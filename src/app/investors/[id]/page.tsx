@@ -744,10 +744,10 @@ const InvestorDetailPage = () => {
         Sector_importance: string;
         sector_id?: number;
       }>
-    >(obj["sectors_id"], []);
+    >(obj["sectors_id"] ?? obj["sectors"], []);
 
     const locations = safeParseJSON<{ Country?: string }>(
-      obj["_locations"],
+      obj["_locations"] ?? obj["location"],
       {}
     );
 
@@ -770,7 +770,7 @@ const InvestorDetailPage = () => {
         advisor_individuals?: string;
         job_titles?: unknown;
       }>
-    >(obj["related_to_investor_individuals"], []);
+    >(obj["related_to_investor_individuals"] ?? obj["related_individuals"], []);
 
     const relatedIndividuals = (Array.isArray(relatedIndividualsRaw)
       ? relatedIndividualsRaw
@@ -822,7 +822,9 @@ const InvestorDetailPage = () => {
       ),
       _linkedin_data_of_new_company: {
         linkedin_employee: Number(linkedinDataNew?.linkedin_employee ?? 0),
-        linkedin_logo: String(linkedinDataNew?.linkedin_logo ?? ""),
+        linkedin_logo: String(
+          linkedinDataNew?.linkedin_logo ?? linkedinDataOld?.linkedin_logo ?? ""
+        ),
       },
       related_to_investor_individuals: relatedIndividuals,
     };
@@ -883,12 +885,12 @@ const InvestorDetailPage = () => {
         const token = localStorage.getItem("asymmetrix_auth_token");
 
         const params = new URLSearchParams();
-        params.append("new_comp_id", investorId);
-        params.append("page", page.toString());
-        params.append("per_page", "50");
+        params.append("investor_id", investorId);
+        params.append("Page", page.toString());
+        params.append("Per_page", "50");
 
         const response = await fetch(
-          `https://xdil-abvj-o7rq.e2.xano.io/api:y4OAXSVm/get_investors_past_portfolio?${params.toString()}`,
+          `https://xdil-abvj-o7rq.e2.xano.io/api:y4OAXSVm/get_investor_past_portfolio?${params.toString()}`,
           {
             method: "GET",
             headers: {
