@@ -297,6 +297,7 @@ export async function fetchListComps(
       evEbitdaBasis: str(r.ev_ebitda_basis) || undefined,
       logoColor: logoColor(name),
       logoText: initials(name),
+      logo: typeof r.logo === "string" && r.logo ? r.logo : null,
     };
   });
   const code = str(res.preferred_currency_code).toUpperCase();

@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { resolveCompanyLogoSrc } from "@/lib/companyLogo";
 import type {
   ListCompItem,
   ListDealRadarItem,
@@ -157,6 +158,25 @@ function Basis({ value, basis }: { value: string | null; basis?: string }) {
   );
 }
 
+function CompLogo({ comp }: { comp: ListCompItem }) {
+  const src = resolveCompanyLogoSrc(comp.logo);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (src && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className="lg3"
+        src={src}
+        alt=""
+        onError={() => setFailed(true)}
+        style={{ objectFit: "contain", background: "#fff", border: "1px solid var(--lp-line)" }}
+      />
+    );
+  }
+  return <span className="lg3" style={{ background: comp.logoColor }}>{comp.logoText}</span>;
+}
+
 export function CompsTable({
   items,
   currencySymbol = "£",
@@ -182,7 +202,7 @@ export function CompsTable({
           <tr key={c.id}>
             <td>
               <div className="tg3">
-                <span className="lg3" style={{ background: c.logoColor }}>{c.logoText}</span>
+                <CompLogo comp={c} />
                 <div>
                   {c.href ? <Link className="co" href={c.href}>{c.target}</Link> : <span className="co" style={{ fontWeight: 700, color: "var(--lp-blue-600)" }}>{c.target}</span>}
                   <small>{c.subtitle}</small>

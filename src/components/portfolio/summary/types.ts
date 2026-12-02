@@ -85,6 +85,8 @@ export type ListCompItem = {
   evEbitdaBasis?: string;
   logoColor: string;
   logoText: string;
+  /** Raw `logo` from the API (resolved with resolveCompanyLogoSrc). */
+  logo?: string | null;
 };
 
 export type ListCompositionSegment = { label: string; count: number; color: string };
