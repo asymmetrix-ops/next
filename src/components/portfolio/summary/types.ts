@@ -110,6 +110,8 @@ export type ListAlertSettings = {
   events: boolean;
   /** deliver_to includes "bell". */
   inApp: boolean;
+  /** deliver_to includes "email". */
+  dailyDigest: boolean;
 };
 
 export type ListSummaryData = {

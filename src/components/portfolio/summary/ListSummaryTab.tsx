@@ -106,7 +106,12 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
           ) : (
             changes.items.map((c, i) => (
               <div className="chg" key={`${c.entityName}-${i}`}>
-                <span className={`sg ${c.kind === "added" ? "a" : "d"}`}>{c.kind === "added" ? "+" : "−"}</span>
+                <span className={`sg ${c.kind === "added" ? "a" : "d"}`} aria-label={c.kind === "added" ? "Added" : "Removed"}>
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    {c.kind === "added" && <path d="M6 1.5v9" />}
+                    <path d="M1.5 6h9" />
+                  </svg>
+                </span>
                 <div>
                   <h4>
                     <Lk href={c.entityHref}>{c.entityName}</Lk>

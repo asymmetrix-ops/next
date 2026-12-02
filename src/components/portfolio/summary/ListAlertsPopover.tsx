@@ -75,8 +75,8 @@ export function ListAlertsPopover({ listName, settings, onChange }: Props) {
             <input type="checkbox" checked={settings.inApp} onChange={(e) => set("inApp", e.target.checked)} />
             In-app
           </label>
-          <label className="ck" title="Email summaries are coming soon" style={{ opacity: 0.5 }}>
-            <input type="checkbox" disabled />
+          <label className="ck">
+            <input type="checkbox" checked={settings.dailyDigest} onChange={(e) => set("dailyDigest", e.target.checked)} />
             Daily digest
           </label>
         </div>

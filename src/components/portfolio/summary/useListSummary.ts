@@ -33,6 +33,7 @@ const DEFAULT_ALERTS: ListAlertSettings = {
   insights: true,
   events: true,
   inApp: true,
+  dailyDigest: false,
 };
 
 type Section<T> = { data: T; loading: boolean };
@@ -143,8 +144,9 @@ export function useListSummary(listId: number): UseListSummaryResult {
   const updateAlerts = useCallback(
     (patch: Partial<ListAlertSettings>) => {
       const previous = alertsRef.current;
-      setAlerts({ ...previous, ...patch });
-      saveListAlerts(listId, patch)
+      const next = { ...previous, ...patch };
+      setAlerts(next);
+      saveListAlerts(listId, patch, next)
         .then((saved) => setAlerts(saved))
         .catch(() => {
           setAlerts(previous);

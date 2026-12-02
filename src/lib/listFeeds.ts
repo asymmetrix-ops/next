@@ -405,6 +405,7 @@ function toAlerts(r: RawAlerts): ListAlertSettings {
     events: r.corporate_events !== false,
     // Empty/missing deliver_to means the default channel (bell).
     inApp: Array.isArray(r.deliver_to) ? r.deliver_to.includes("bell") : true,
+    dailyDigest: Array.isArray(r.deliver_to) ? r.deliver_to.includes("email") : false,
   };
 }
 
@@ -416,13 +417,17 @@ export async function fetchListAlerts(listId: number, signal?: AbortSignal): Pro
 /** PATCH lists/{id}/alerts — partial: fields not sent keep their value. */
 export async function saveListAlerts(
   listId: number,
-  patch: Partial<ListAlertSettings>
+  patch: Partial<ListAlertSettings>,
+  /** Full state after the patch; deliver_to is sent as a whole array. */
+  next?: ListAlertSettings
 ): Promise<ListAlertSettings> {
   const body: RawAlerts = {};
   if (patch.newEntity !== undefined) body.new_entity = patch.newEntity;
   if (patch.news !== undefined) body.news = patch.news;
   if (patch.insights !== undefined) body.insights = patch.insights;
   if (patch.events !== undefined) body.corporate_events = patch.events;
-  if (patch.inApp !== undefined) body.deliver_to = patch.inApp ? ["bell"] : [];
+  if ((patch.inApp !== undefined || patch.dailyDigest !== undefined) && next) {
+    body.deliver_to = [...(next.inApp ? ["bell"] : []), ...(next.dailyDigest ? ["email"] : [])];
+  }
   return toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { method: "PATCH", body }));
 }

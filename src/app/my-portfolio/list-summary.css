@@ -142,7 +142,8 @@
 .ls .kp b.n{color:var(--lp-neg)}
 .ls .chg{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--lp-line-2)}
 .ls .chg:last-child{border-bottom:0}
-.ls .chg .sg{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800}
+.ls .chg .sg{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;justify-self:center}
+.ls .chg .sg svg{display:block}
 .ls .chg .sg.a{background:var(--lp-pos-bg);color:var(--lp-pos)}
 .ls .chg .sg.d{background:var(--lp-neg-bg);color:var(--lp-neg)}
 .ls .chg h4{margin:0;font-size:13.5px;font-weight:700;color:var(--lp-ink)}
