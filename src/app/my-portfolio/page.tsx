@@ -1,6 +1,9 @@
 "use client";
 
+import "./list-summary.css";
 import { ListEntityTabs } from "@/components/portfolio/ListEntityTabs";
+import { ListDetail } from "@/components/portfolio/summary/ListDetail";
+import type { ListSubTab } from "@/components/portfolio/summary/types";
 import { trackKeyAction } from "@/lib/tracking";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -210,6 +213,12 @@ export default function MyPortfolioPage() {
 
   // ---- Tab state ----
   const [activeTabId, setActiveTabId] = useState<string>(ALL_FOLLOWED_TAB);
+  const [listSubTab, setListSubTab] = useState<ListSubTab>("summary");
+
+  // Each list opens on its Summary sub-tab.
+  useEffect(() => {
+    setListSubTab("summary");
+  }, [activeTabId]);
 
   // Keep activeTabId valid when portfolios change
   useEffect(() => {
@@ -766,162 +775,7 @@ export default function MyPortfolioPage() {
     [listsByEntityKey]
   );
 
-  return (
-    <AppShell>
-      <div className="min-h-screen bg-gray-50">
-      {deletingPortfolio && (
-        <DeleteListModal
-          portfolio={deletingPortfolio}
-          deleting={deletingList}
-          onConfirm={() => void handleDeletePortfolio(deletingPortfolio)}
-          onCancel={() => {
-            if (!deletingList) setDeletingPortfolio(null);
-          }}
-        />
-      )}
-
-      <div className="w-full px-6 py-8">
-        {/* Page header */}
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center h-[26px] px-3 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-extrabold uppercase tracking-wide text-blue-600">
-              Account
-            </span>
-            <h1 className="mt-1.5 text-2xl font-extrabold text-gray-900">My Portfolio</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Companies, advisors, investors, sectors and individuals you follow.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 rounded-full"
-            onClick={() => {
-              setShowNewListInput((v) => !v);
-              setNewListName("");
-            }}
-          >
-            <PlusIcon className="size-4 mr-1.5" />
-            New list
-          </Button>
-        </div>
-
-        {showNewListInput && (
-          <div className="mb-4 flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-4 py-3 shadow-sm">
-            <input
-              ref={newListInputRef}
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              placeholder="List name…"
-              className="flex-1 text-sm outline-none border-none"
-              disabled={creatingList}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleCreateList();
-                if (e.key === "Escape" && !creatingList) {
-                  setShowNewListInput(false);
-                  setNewListName("");
-                }
-              }}
-            />
-            <Button
-              size="sm"
-              onClick={() => void handleCreateList()}
-              disabled={!newListName.trim() || creatingList}
-            >
-              {creatingList ? "Creating…" : "Create"}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={creatingList}
-              onClick={() => {
-                setShowNewListInput(false);
-                setNewListName("");
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        )}
-
-        {/* Tab bar */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
-          {/* All Followed tab */}
-          <TabButton
-            label="All Followed"
-            count={allFollowedCount}
-            active={activeTabId === ALL_FOLLOWED_TAB}
-            loading={storeLoading && xanoPortfolios.length === 0}
-            onClick={() => {
-              trackKeyAction({ section: "lists", action: "tab_opened", actionDetail: "all_followed" });
-              setActiveTabId(ALL_FOLLOWED_TAB);
-            }}
-          />
-
-          {/* Named portfolio tabs from Xano */}
-          {namedPortfolios.map((p) => (
-            <div key={p.id} className="flex items-center shrink-0">
-              {renamingId === p.id ? (
-                <div className="flex items-center gap-1 px-3 py-2">
-                  <input
-                    ref={renameInputRef}
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    className="text-sm border-b border-gray-400 outline-none bg-transparent w-28"
-                    disabled={renamingList}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void handleConfirmRename();
-                      if (e.key === "Escape" && !renamingList) handleCancelRename();
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleConfirmRename()}
-                    disabled={renamingList || !renameValue.trim()}
-                    className="text-green-600 hover:text-green-700 disabled:opacity-50"
-                  >
-                    <CheckIcon className="size-4" />
-                  </button>
-                  <button type="button" onClick={handleCancelRename} className="text-gray-400 hover:text-gray-600">
-                    <XMarkIcon className="size-4" />
-                  </button>
-                </div>
-              ) : (
-                <PortfolioTabWithActions
-                  label={getDisplayLabel(p)}
-                  count={getTabCount(p)}
-                  active={activeTabId === String(p.id)}
-                  onSelect={() => {
-                    trackKeyAction({ section: "lists", action: "tab_opened", actionDetail: "named_list" });
-                    setActiveTabId(String(p.id));
-                  }}
-                  onRename={() => handleStartRename(p)}
-                  onDelete={() => setDeletingPortfolio(p)}
-                />
-              )}
-            </div>
-          ))}
-
-          {/* Loading skeleton for tabs */}
-          {storeLoading && xanoPortfolios.length === 0 && (
-            <div className="px-4 py-2.5 text-sm text-gray-400 animate-pulse">Loading…</div>
-          )}
-        </div>
-
-        {/* Active portfolio name header */}
-        {activeTabId !== ALL_FOLLOWED_TAB && activePortfolio && (
-          <div className="mb-4 flex items-center gap-3">
-            <h2 className="text-xl font-semibold text-gray-900">
-              {getDisplayLabel(activePortfolio)}
-            </h2>
-            <span className="text-sm text-gray-500">
-              {getTabCount(activePortfolio)}{" "}
-              {getTabCount(activePortfolio) === 1 ? "entity" : "entities"}
-            </span>
-          </div>
-        )}
-
-        {/* Follow More Entities Section */}
+  const followMoreSection = (
         <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900">Follow More Entities</h2>
@@ -1035,16 +889,169 @@ export default function MyPortfolioPage() {
             </div>
           )}
         </div>
+  );
+
+  return (
+    <AppShell>
+      <div className="ls min-h-screen" style={{ background: "var(--lp-tint)" }}>
+      {deletingPortfolio && (
+        <DeleteListModal
+          portfolio={deletingPortfolio}
+          deleting={deletingList}
+          onConfirm={() => void handleDeletePortfolio(deletingPortfolio)}
+          onCancel={() => {
+            if (!deletingList) setDeletingPortfolio(null);
+          }}
+        />
+      )}
+
+      <div className="page">
+        {/* Page header */}
+        <div className="head">
+          <div>
+            <span className="lp-eyebrow-caps">Account</span>
+            <h1>My Portfolio</h1>
+            <p>Companies, advisors, investors, sectors and individuals you follow.</p>
+          </div>
+          <span className="r">
+            <button
+              type="button"
+              className="lp-btn lp-btn-secondary lp-btn-sm"
+              onClick={() => {
+                setShowNewListInput((v) => !v);
+                setNewListName("");
+              }}
+            >
+              <PlusIcon className="size-4" />
+              New list
+            </button>
+          </span>
+        </div>
+
+        {showNewListInput && (
+          <div className="mb-4 flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-4 py-3 shadow-sm">
+            <input
+              ref={newListInputRef}
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+              placeholder="List name…"
+              className="flex-1 text-sm outline-none border-none"
+              disabled={creatingList}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleCreateList();
+                if (e.key === "Escape" && !creatingList) {
+                  setShowNewListInput(false);
+                  setNewListName("");
+                }
+              }}
+            />
+            <Button
+              size="sm"
+              onClick={() => void handleCreateList()}
+              disabled={!newListName.trim() || creatingList}
+            >
+              {creatingList ? "Creating…" : "Create"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={creatingList}
+              onClick={() => {
+                setShowNewListInput(false);
+                setNewListName("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+
+        {/* Tab bar */}
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          {/* All Followed tab */}
+          <TabButton
+            label="All Followed"
+            count={allFollowedCount}
+            active={activeTabId === ALL_FOLLOWED_TAB}
+            loading={storeLoading && xanoPortfolios.length === 0}
+            onClick={() => {
+              trackKeyAction({ section: "lists", action: "tab_opened", actionDetail: "all_followed" });
+              setActiveTabId(ALL_FOLLOWED_TAB);
+            }}
+          />
+
+          {/* Named portfolio tabs from Xano */}
+          {namedPortfolios.map((p) => (
+            <div key={p.id} className="flex items-center shrink-0">
+              {renamingId === p.id ? (
+                <div className="flex items-center gap-1 px-3 py-2">
+                  <input
+                    ref={renameInputRef}
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    className="text-sm border-b border-gray-400 outline-none bg-transparent w-28"
+                    disabled={renamingList}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void handleConfirmRename();
+                      if (e.key === "Escape" && !renamingList) handleCancelRename();
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleConfirmRename()}
+                    disabled={renamingList || !renameValue.trim()}
+                    className="text-green-600 hover:text-green-700 disabled:opacity-50"
+                  >
+                    <CheckIcon className="size-4" />
+                  </button>
+                  <button type="button" onClick={handleCancelRename} className="text-gray-400 hover:text-gray-600">
+                    <XMarkIcon className="size-4" />
+                  </button>
+                </div>
+              ) : (
+                <PortfolioTabWithActions
+                  label={getDisplayLabel(p)}
+                  count={getTabCount(p)}
+                  active={activeTabId === String(p.id)}
+                  onSelect={() => {
+                    trackKeyAction({ section: "lists", action: "tab_opened", actionDetail: "named_list" });
+                    setActiveTabId(String(p.id));
+                  }}
+                  onRename={() => handleStartRename(p)}
+                  onDelete={() => setDeletingPortfolio(p)}
+                />
+              )}
+            </div>
+          ))}
+
+          {/* Loading skeleton for tabs */}
+          {storeLoading && xanoPortfolios.length === 0 && (
+            <div className="px-4 py-2.5 text-sm text-gray-400 animate-pulse">Loading…</div>
+          )}
+        </div>
 
         {activeTabId !== ALL_FOLLOWED_TAB && activePortfolio ? (
-          <ListEntityTabs
+          <ListDetail
             listId={activePortfolio.id}
-            rows={rows}
-            loading={loading}
-            onChanged={reloadAfterFollowChange}
+            listName={getDisplayLabel(activePortfolio)}
+            entityCount={getTabCount(activePortfolio)}
+            subTab={listSubTab}
+            onSubTabChange={setListSubTab}
+            entitiesSlot={
+              <>
+                {followMoreSection}
+                <ListEntityTabs
+                  listId={activePortfolio.id}
+                  rows={rows}
+                  loading={loading}
+                  onChanged={reloadAfterFollowChange}
+                />
+              </>
+            }
           />
         ) : (
           <>
+            {followMoreSection}
         {/* Search Portfolio Section */}
         <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
