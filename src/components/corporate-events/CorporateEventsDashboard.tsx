@@ -220,7 +220,7 @@ export const CorporateEventsDashboard = ({
       }).filter(
         (def) =>
           def.id !== "state" &&
-          def.id !== "deal_type" &&
+          def.id !== "deal_status" &&
           !excludeFilterIds.includes(def.id)
       ),
     [

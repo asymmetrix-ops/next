@@ -167,8 +167,8 @@ function buildFiltersFromFilterBar(args: {
     combineOp(item, hasPriorClause, state.filterLogic);
     hasPriorClause = true;
 
-    if (item.id === "deal_status" && Array.isArray(v) && v.length > 0) {
-      filters.Deal_Status = v as string[];
+    if (item.id === "deal_type" && Array.isArray(v) && v.length > 0) {
+      filters.deal_types = v as string[];
       continue;
     }
     if (item.id === "buyer_investor_type" && Array.isArray(v) && v.length > 0) {
