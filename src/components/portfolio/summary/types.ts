@@ -10,6 +10,7 @@ export type ListSubTab =
   | "events"
   | "comps";
 
+/** `label` may be empty when the filter is described by a single phrase. */
 export type ListFilterChip = { label: string; value: string };
 
 export type ListChange = {
@@ -117,16 +118,16 @@ export type ListSummaryData = {
     news: number;
     items: ListChange[];
   };
-  news: { total: number; newCount: number; items: ListNewsItem[] };
-  insights: { total: number; items: ListInsightItem[] };
-  events: { total: number; windowLabel: string; items: ListEventItem[] };
-  dealRadar: { total: number; items: ListDealRadarItem[] };
-  comps: { total: number; items: ListCompItem[] };
+  news: { total: number; newCount: number; items: ListNewsItem[]; loading: boolean };
+  insights: { total: number; items: ListInsightItem[]; loading: boolean };
+  events: { total: number; windowLabel: string; items: ListEventItem[]; loading: boolean };
+  dealRadar: { total: number; items: ListDealRadarItem[]; loading: boolean };
+  comps: { total: number; items: ListCompItem[]; currencySymbol: string; loading: boolean };
   composition: {
     entityType: ListCompositionSegment[];
     ownership: ListCompositionSegment[];
     secondarySectors: ListCompositionSegment[];
   };
-  mostActive: { investors: ListActiveParty[]; advisors: ListActiveParty[] };
+  mostActive: { investors: ListActiveParty[]; advisors: ListActiveParty[]; loading: boolean };
   alerts: ListAlertSettings;
 };

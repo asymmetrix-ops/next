@@ -5,9 +5,9 @@ import type { ListAlertSettings } from "./types";
 
 type Props = {
   listName: string;
-  initial: ListAlertSettings;
-  /** Called on every toggle. Persisting is wired once the endpoint exists. */
-  onChange?: (next: ListAlertSettings) => void;
+  settings: ListAlertSettings;
+  /** Called with just the toggled key; the parent persists it. */
+  onChange: (patch: Partial<ListAlertSettings>) => void;
 };
 
 const ROWS: { key: keyof ListAlertSettings; title: string; help: string }[] = [
@@ -17,9 +17,8 @@ const ROWS: { key: keyof ListAlertSettings; title: string; help: string }[] = [
   { key: "events", title: "Corporate Events", help: "A new event involving a list entity." },
 ];
 
-export function ListAlertsPopover({ listName, initial, onChange }: Props) {
+export function ListAlertsPopover({ listName, settings, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const [settings, setSettings] = useState(initial);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,9 +38,7 @@ export function ListAlertsPopover({ listName, initial, onChange }: Props) {
   }, [open]);
 
   const set = (key: keyof ListAlertSettings, value: boolean) => {
-    const next = { ...settings, [key]: value };
-    setSettings(next);
-    onChange?.(next);
+    onChange({ [key]: value });
   };
 
   const activeCount = ROWS.filter((r) => settings[r.key]).length;

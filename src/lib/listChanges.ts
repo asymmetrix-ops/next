@@ -8,6 +8,13 @@ export type ListChanges = {
   removed: number;
   events: number;
   news: number;
+  /** Tab badge totals. */
+  newsTotal: number;
+  newsNew: number;
+  insightsTotal: number;
+  dealRadarTotal: number;
+  eventsTotal: number;
+  compsTotal: number;
   items: ListChange[];
 };
 
@@ -19,44 +26,37 @@ function formatDay(v: unknown): string {
   const d = typeof v === "string" && Number.isNaN(n) ? new Date(v) : new Date(n);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/**
- * `items` was empty in the sample response, so the item shape is not confirmed.
- * This reads the likely field names defensively; adjust once a non-empty
- * response is available.
- */
+const PATHS: Record<string, string> = {
+  company: "/company",
+  investor: "/investors",
+  advisor: "/advisor",
+  individual: "/individual",
+  sector: "/sector",
+};
+
 function toItem(raw: unknown): ListChange | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const kindRaw = (str(r.kind) ?? str(r.change_type) ?? str(r.type) ?? str(r.action) ?? "").toLowerCase();
-  const kind: ListChange["kind"] = kindRaw.startsWith("remov") ? "removed" : "added";
-  const entityName = str(r.entity_name) ?? str(r.name) ?? str(r.label);
+  const entityName = str(r.entity_name) ?? str(r.company_name);
   if (!entityName) return null;
-  const entityType = str(r.entity_type) ?? str(r.entity);
-  const id = Number(r.entity_id ?? r.id);
-  const paths: Record<string, string> = {
-    company: "/company",
-    investor: "/investors",
-    advisor: "/advisor",
-    individual: "/individual",
-    sector: "/sector",
-  };
-  const base = entityType ? paths[entityType.toLowerCase()] : undefined;
-  const meta = [entityType && entityType[0].toUpperCase() + entityType.slice(1), str(r.location) ?? str(r.hq)]
-    .filter(Boolean)
-    .join(" · ");
+  const entityType = str(r.entity_type) ?? "company";
+  const id = Number(r.entity_id ?? r.company_id);
+  const base = PATHS[entityType.toLowerCase()];
+  const location = str(r.location) ?? str(r.city);
+  const meta = [entityType[0].toUpperCase() + entityType.slice(1), location].filter(Boolean).join(" · ");
   return {
-    kind,
+    kind: str(r.kind) === "removed" ? "removed" : "added",
     entityName,
     entityHref: base && Number.isFinite(id) && id > 0 ? `${base}/${id}` : undefined,
-    entityMeta: meta || undefined,
-    field: str(r.field) ?? str(r.field_label),
-    from: str(r.from) ?? str(r.old_value),
-    to: str(r.to) ?? str(r.new_value),
-    note: str(r.note) ?? str(r.description),
-    dateLabel: formatDay(r.date ?? r.changed_at ?? r.created_at),
+    entityMeta: meta,
+    field: str(r.field),
+    from: str(r.from),
+    to: str(r.to),
+    note: str(r.note) ?? str(r.reason_text),
+    dateLabel: formatDay(r.date ?? r.created_at),
   };
 }
 
@@ -81,13 +81,20 @@ export async function fetchListChanges(
     });
   }
   const json = (await res.json()) as Record<string, unknown>;
+  const n = (v: unknown) => Number(v) || 0;
   const items = Array.isArray(json.items) ? json.items : [];
   return {
-    days: Number(json.days) || days,
-    added: Number(json.added) || 0,
-    removed: Number(json.removed) || 0,
-    events: Number(json.corporate_events) || 0,
-    news: Number(json.news) || 0,
+    days: n(json.days) || days,
+    added: n(json.added),
+    removed: n(json.removed),
+    events: n(json.corporate_events),
+    news: n(json.news),
+    newsTotal: n(json.news_total),
+    newsNew: n(json.news_new),
+    insightsTotal: n(json.insights_total),
+    dealRadarTotal: n(json.deal_radar_total),
+    eventsTotal: n(json.events_total),
+    compsTotal: n(json.comps_total),
     items: items.map(toItem).filter((x): x is ListChange => x !== null),
   };
 }

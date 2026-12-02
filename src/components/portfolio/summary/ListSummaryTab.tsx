@@ -60,8 +60,8 @@ function CompositionBlock({ title, segments }: { title: string; segments: ListCo
   );
 }
 
-function PartyRows({ parties }: { parties: ListActiveParty[] }) {
-  if (parties.length === 0) return <div className="empty">Nothing to show yet.</div>;
+function PartyRows({ parties, loading }: { parties: ListActiveParty[]; loading?: boolean }) {
+  if (parties.length === 0) return <div className="empty">{loading ? "Loading…" : "Nothing to show yet."}</div>;
   return (
     <>
       {parties.map((p, i) => (
@@ -143,9 +143,9 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
               <h3>News</h3>
               <div className="r"><span className="s">{data.news.total} articles</span></div>
             </div>
-            <NewsRows items={data.news.items} compact />
+            <NewsRows items={data.news.items.slice(0, 4)} loading={data.news.loading} />
             <div className="cf">
-              <span>Showing {data.news.items.length} of {data.news.total}</span>
+              <span>Showing {Math.min(4, data.news.items.length)} of {data.news.total}</span>
               <GoLink tab="news" onGo={onGo}>View all news</GoLink>
             </div>
           </div>
@@ -153,7 +153,7 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
           {/* Insights */}
           <div className="card">
             <div className="ch"><h3>Recent Insights &amp; Analysis</h3></div>
-            <InsightRows items={data.insights.items.slice(0, 2)} />
+            <InsightRows items={data.insights.items.slice(0, 2)} loading={data.insights.loading} />
             <div className="cf">
               <span>Showing {Math.min(2, data.insights.items.length)} of {data.insights.total}</span>
               <GoLink tab="insights" onGo={onGo}>Browse all {data.insights.total} →</GoLink>
@@ -167,7 +167,7 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
             <h3>Corporate Events</h3>
             <div className="r"><span className="s">{data.events.total} events · {data.events.windowLabel}</span></div>
           </div>
-          <EventsTable items={data.events.items.slice(0, 3)} />
+          <EventsTable items={data.events.items.slice(0, 3)} loading={data.events.loading} />
           <div className="cf">
             <span>Showing {Math.min(3, data.events.items.length)} of {data.events.total}</span>
             <GoLink tab="events" onGo={onGo}>All list events →</GoLink>
@@ -180,14 +180,14 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
               <h3>Deal Radar</h3>
               <div className="r"><GoLink tab="dealRadar" onGo={onGo}>View all →</GoLink></div>
             </div>
-            <div className="sc"><DealRadarTable items={data.dealRadar.items} /></div>
+            <div className="sc"><DealRadarTable items={data.dealRadar.items} loading={data.dealRadar.loading} /></div>
           </div>
           <div className="card c3">
             <div className="ch">
               <h3>Transaction comps</h3>
               <div className="r"><GoLink tab="comps" onGo={onGo}>View all →</GoLink></div>
             </div>
-            <div className="sc"><CompsTable items={data.comps.items} /></div>
+            <div className="sc"><CompsTable items={data.comps.items.slice(0, 6)} currencySymbol={data.comps.currencySymbol} loading={data.comps.loading} /></div>
           </div>
         </div>
       </div>
@@ -224,7 +224,7 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
               </div>
             </div>
           </div>
-          <PartyRows parties={partyView === "inv" ? data.mostActive.investors : data.mostActive.advisors} />
+          <PartyRows parties={partyView === "inv" ? data.mostActive.investors : data.mostActive.advisors} loading={data.mostActive.loading} />
         </div>
       </div>
     </div>

@@ -30,8 +30,12 @@ const INSIGHT_TONE: Record<ListInsightItem["tone"], string> = {
 };
 const EVENT_TONE: Record<ListEventItem["tone"], string> = { acq: "acq", inv: "inv", pt: "pt" };
 
-export function NewsRows({ items }: { items: ListNewsItem[]; compact?: boolean }) {
-  if (items.length === 0) return <div className="empty">No news for this list yet.</div>;
+function Empty({ loading, children }: { loading?: boolean; children: React.ReactNode }) {
+  return <div className="empty">{loading ? "Loading…" : children}</div>;
+}
+
+export function NewsRows({ items, loading }: { items: ListNewsItem[]; loading?: boolean }) {
+  if (items.length === 0) return <Empty loading={loading}>No news for this list yet.</Empty>;
   return (
     <>
       {items.map((n) => (
@@ -50,8 +54,8 @@ export function NewsRows({ items }: { items: ListNewsItem[]; compact?: boolean }
   );
 }
 
-export function InsightRows({ items }: { items: ListInsightItem[] }) {
-  if (items.length === 0) return <div className="empty">No insights for this list yet.</div>;
+export function InsightRows({ items, loading }: { items: ListInsightItem[]; loading?: boolean }) {
+  if (items.length === 0) return <Empty loading={loading}>No insights for this list yet.</Empty>;
   return (
     <>
       {items.map((i) => (
@@ -73,8 +77,8 @@ export function InsightRows({ items }: { items: ListInsightItem[] }) {
   );
 }
 
-export function EventsTable({ items }: { items: ListEventItem[] }) {
-  if (items.length === 0) return <div className="empty">No corporate events for this list yet.</div>;
+export function EventsTable({ items, loading }: { items: ListEventItem[]; loading?: boolean }) {
+  if (items.length === 0) return <Empty loading={loading}>No corporate events for this list yet.</Empty>;
   return (
     <div className="tw2">
       <table>
@@ -111,8 +115,8 @@ export function EventsTable({ items }: { items: ListEventItem[] }) {
   );
 }
 
-export function DealRadarTable({ items }: { items: ListDealRadarItem[] }) {
-  if (items.length === 0) return <div className="empty">No Deal Radar entries for this list yet.</div>;
+export function DealRadarTable({ items, loading }: { items: ListDealRadarItem[]; loading?: boolean }) {
+  if (items.length === 0) return <Empty loading={loading}>No Deal Radar entries for this list yet.</Empty>;
   return (
     <table className="t3">
       <thead>
@@ -153,14 +157,22 @@ function Basis({ value, basis }: { value: string | null; basis?: string }) {
   );
 }
 
-export function CompsTable({ items }: { items: ListCompItem[] }) {
-  if (items.length === 0) return <div className="empty">No transaction comps for this list yet.</div>;
+export function CompsTable({
+  items,
+  currencySymbol = "£",
+  loading,
+}: {
+  items: ListCompItem[];
+  currencySymbol?: string;
+  loading?: boolean;
+}) {
+  if (items.length === 0) return <Empty loading={loading}>No transaction comps for this list yet.</Empty>;
   return (
     <table className="t3">
       <thead>
         <tr>
           <th>Target</th>
-          <th className="n">EV (£M)</th>
+          <th className="n">EV ({currencySymbol}M)</th>
           <th className="n">EV / Rev</th>
           <th className="n">EV / EBITDA</th>
         </tr>
@@ -208,7 +220,7 @@ function PageCard({ title, meta, children }: { title: string; meta?: string; chi
 export function ListNewsTab({ data }: { data: ListSummaryData }) {
   return (
     <PageCard title="News" meta={`${data.news.total} articles`}>
-      <NewsRows items={data.news.items} />
+      <NewsRows items={data.news.items} loading={data.news.loading} />
     </PageCard>
   );
 }
@@ -216,7 +228,7 @@ export function ListNewsTab({ data }: { data: ListSummaryData }) {
 export function ListInsightsTab({ data }: { data: ListSummaryData }) {
   return (
     <PageCard title="Insights & Analysis" meta={`${data.insights.total} reports`}>
-      <InsightRows items={data.insights.items} />
+      <InsightRows items={data.insights.items} loading={data.insights.loading} />
     </PageCard>
   );
 }
@@ -224,7 +236,7 @@ export function ListInsightsTab({ data }: { data: ListSummaryData }) {
 export function ListDealRadarTab({ data }: { data: ListSummaryData }) {
   return (
     <PageCard title="Deal Radar" meta={`${data.dealRadar.total} companies`}>
-      <DealRadarTable items={data.dealRadar.items} />
+      <DealRadarTable items={data.dealRadar.items} loading={data.dealRadar.loading} />
     </PageCard>
   );
 }
@@ -232,7 +244,7 @@ export function ListDealRadarTab({ data }: { data: ListSummaryData }) {
 export function ListEventsTab({ data }: { data: ListSummaryData }) {
   return (
     <PageCard title="Corporate Events" meta={`${data.events.total} events · ${data.events.windowLabel}`}>
-      <EventsTable items={data.events.items} />
+      <EventsTable items={data.events.items} loading={data.events.loading} />
     </PageCard>
   );
 }
@@ -240,7 +252,7 @@ export function ListEventsTab({ data }: { data: ListSummaryData }) {
 export function ListCompsTab({ data }: { data: ListSummaryData }) {
   return (
     <PageCard title="Transaction comps" meta={`${data.comps.total} transactions`}>
-      <CompsTable items={data.comps.items} />
+      <CompsTable items={data.comps.items} currencySymbol={data.comps.currencySymbol} loading={data.comps.loading} />
     </PageCard>
   );
 }

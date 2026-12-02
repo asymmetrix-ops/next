@@ -24,7 +24,7 @@ type Props = {
 };
 
 export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChange, entitiesSlot }: Props) {
-  const { data, isSample, loading } = useListSummary(listId);
+  const { data, loading, updateAlerts } = useListSummary(listId);
 
   const tabs: { id: ListSubTab; label: string; count?: number | string; accent?: boolean }[] = [
     { id: "summary", label: "Summary" },
@@ -50,24 +50,20 @@ export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChan
             <div className="meta">
               {data.linkedToFilters && <span className="tag lk">Linked to filters</span>}
               {data.filters.map((f) => (
-                <span className="fchip" key={f.label}>
-                  <i>{f.label}</i>
+                <span className="fchip" key={`${f.label}-${f.value}`}>
+                  {f.label && <i>{f.label}</i>}
                   {f.value}
                 </span>
               ))}
               <span>
                 · {entityCount} {entityCount === 1 ? "entity" : "entities"}
-                {data.manualCount > 0 ? ` · ${data.manualCount} added manually` : ""} · {data.updatedLabel}
+                {data.manualCount > 0 ? ` · ${data.manualCount} added manually` : ""}
+                {data.updatedLabel ? ` · ${data.updatedLabel}` : ""}
               </span>
-              {isSample && (
-                <span className="sample-note" title="Summary endpoints are not connected yet; figures below are placeholders.">
-                  Sample data
-                </span>
-              )}
             </div>
           </div>
           <div className="acts">
-            <ListAlertsPopover listName={listName} initial={data.alerts} />
+            <ListAlertsPopover listName={listName} settings={data.alerts} onChange={updateAlerts} />
             <button type="button" className="lp-btn lp-btn-ghost lp-btn-sm" disabled title="Coming soon">
               Edit filters
             </button>
