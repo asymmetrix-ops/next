@@ -12,6 +12,7 @@ export type FilterType =
   | "sub_region"
   | "ownership_type"
   | "transaction_status"
+  | "process_stage"
   | "year_founded_min"
   | "year_founded_max"
   | "linkedin_members_min"
@@ -242,6 +243,17 @@ export function buildFilterClauseSql(clause: FilterClause): string | null {
         return `LOWER(ts.label) IN (${labels
           .map((label) => `LOWER(${esc(label)})`)
           .join(", ")})`;
+      }
+
+      case "process_stage": {
+        // Same semantics as Deal Radar: an active Deal Radar row (x2_174) with the chosen stage.
+        const stages = (Array.isArray(val) ? val : [val])
+          .map((item) => String(item).trim())
+          .filter(Boolean);
+        if (stages.length === 0) return null;
+        return `EXISTS (SELECT 1 FROM x2_174 dr WHERE dr.new_company_id = nc.id AND dr.active = true AND dr.process_stage::text IN (${stages
+          .map((stage) => esc(stage))
+          .join(", ")}))`;
       }
 
       case "portfolio_companies": {

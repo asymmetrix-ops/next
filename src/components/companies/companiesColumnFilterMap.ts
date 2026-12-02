@@ -339,6 +339,21 @@ export const EXTRA_FILTER_DEFS: Pick<
     options: ["Pure-play D&A", "Has non-D&A", "Either"],
   },
   {
+    id: "process_stage",
+    label: "Process Stage",
+    fullLabel: "Process Stage",
+    category: "company",
+    type: "Aa",
+    editor: "enum",
+    options: [
+      "Strategic Review",
+      "Banker Pitches",
+      "Deal Prep",
+      "In Market",
+      "In Exclusivity",
+    ],
+  },
+  {
     id: "followed",
     label: "My Portfolio",
     fullLabel: "My Portfolio",

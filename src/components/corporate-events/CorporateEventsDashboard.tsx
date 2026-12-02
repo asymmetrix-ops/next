@@ -218,7 +218,10 @@ export const CorporateEventsDashboard = ({
         fundingStages,
         portfolioEntityOptions,
       }).filter(
-        (def) => def.id !== "state" && !excludeFilterIds.includes(def.id)
+        (def) =>
+          def.id !== "state" &&
+          def.id !== "deal_type" &&
+          !excludeFilterIds.includes(def.id)
       ),
     [
       continentalRegions,

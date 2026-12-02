@@ -395,6 +395,18 @@ export function buildCompaniesSearchPayload(args: {
       }
       continue;
     }
+    if (item.id === "process_stage" && Array.isArray(v)) {
+      const stages = (v as string[]).map((stage) => stage.trim()).filter(Boolean);
+      if (stages.length > 0) {
+        pushClause({
+          id: item.key,
+          type: "process_stage",
+          value: { value: stages },
+          op,
+        });
+      }
+      continue;
+    }
     if (item.id === "date_added" && hasDateRangeValue(v)) {
       continue;
     }
