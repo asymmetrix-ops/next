@@ -1,3 +1,4 @@
+import { readHqCountryIso2 } from "@/lib/dealRadar";
 import { formatCorporateEventAmountCell } from "@/lib/corporateEventAmountDisplay";
 import { readPlatformCurrencyIdClient } from "@/lib/platformCurrency";
 import type {
@@ -116,6 +117,7 @@ export async function fetchListNews(
       dateLabel: relativeDay(r.Publication_Date),
       relation: mType === "focus" ? "Focus on" : mType === "mention" ? "Mentions" : mType === "sector" ? "Sector" : "",
       entityName: str(match?.entity_name),
+      entityIso2: match ? readHqCountryIso2(match) : null,
       entityHref:
         entityId > 0 ? (mType === "sector" ? `/sector/${entityId}` : `/company/${entityId}`) : undefined,
       title: str(r.Headline),
@@ -216,6 +218,7 @@ export async function fetchListEvents(
       parties.push({
         role,
         name,
+        iso2: readHqCountryIso2(c),
         href: id > 0 ? (advisor ? `/advisor/${id}` : isInvestor ? `/investors/${id}` : `/company/${id}`) : undefined,
       });
     };
@@ -305,6 +308,7 @@ export async function fetchListComps(
       evEbitdaBasis: str(r.ev_ebitda_basis) || undefined,
       logoColor: logoColor(name),
       logoText: initials(name),
+      iso2: readHqCountryIso2(r),
       logo: typeof r.logo === "string" && r.logo ? r.logo : null,
     };
   });
@@ -340,6 +344,7 @@ export async function fetchListDealRadar(
       company: str(r.name),
       href: id > 0 ? `/company/${id}` : undefined,
       sectors: sectors.map((s) => str(s.name)).filter(Boolean),
+      iso2: readHqCountryIso2(r),
       stage,
       stageTone: /reported/i.test(stage) ? "reported" : "anticipated",
     };
@@ -373,6 +378,7 @@ export async function fetchListMostActive(
     return {
       name: str(r.name),
       href: id > 0 ? (type === "investors" ? `/investors/${id}` : `/advisor/${id}`) : undefined,
+      iso2: readHqCountryIso2(r),
       detail: type === "advisors" && !shown ? `Advised on ${count} list deals` : `${shown}${more}`,
       countLabel:
         type === "investors"

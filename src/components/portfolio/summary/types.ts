@@ -17,6 +17,7 @@ export type ListChange = {
   kind: "added" | "removed";
   entityName: string;
   entityHref?: string;
+  entityIso2?: string | null;
   /** e.g. "Company · London" */
   entityMeta?: string;
   /** Plain-text description. Use `from`/`to` for a changed field. */
@@ -37,6 +38,7 @@ export type ListNewsItem = {
   relation: string;
   entityName: string;
   entityHref?: string;
+  entityIso2?: string | null;
   title: string;
   href?: string;
   isNew?: boolean;
@@ -59,7 +61,7 @@ export type ListEventItem = {
   dateLabel: string;
   type: "Acquisition" | "Investment" | "Partnership stake" | string;
   tone: "acq" | "inv" | "pt";
-  parties: { role: string; name: string; href?: string }[];
+  parties: { role: string; name: string; href?: string; iso2?: string | null }[];
   dealValue: string;
 };
 
@@ -68,6 +70,7 @@ export type ListDealRadarItem = {
   company: string;
   href?: string;
   sectors: string[];
+  iso2?: string | null;
   stage: string;
   stageTone: "reported" | "anticipated";
 };
@@ -85,6 +88,7 @@ export type ListCompItem = {
   evEbitdaBasis?: string;
   logoColor: string;
   logoText: string;
+  iso2?: string | null;
   /** Raw `logo` from the API (resolved with resolveCompanyLogoSrc). */
   logo?: string | null;
 };
@@ -94,6 +98,7 @@ export type ListCompositionSegment = { label: string; count: number; color: stri
 export type ListActiveParty = {
   name: string;
   href?: string;
+  iso2?: string | null;
   detail: string;
   countLabel: string;
 };

@@ -14,6 +14,7 @@ import {
   InsightRows,
   NewsRows,
   Lk,
+  Flag,
 } from "./ListFeedTabs";
 
 type Props = {
@@ -69,6 +70,7 @@ function PartyRows({ parties, loading }: { parties: ListActiveParty[]; loading?:
           <em>{i + 1}</em>
           <div>
             <Lk href={p.href}>{p.name}</Lk>
+            <Flag iso2={p.iso2} />
             <small>{p.detail}</small>
           </div>
           <b>{p.countLabel}</b>
@@ -108,6 +110,7 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
                 <div>
                   <h4>
                     <Lk href={c.entityHref}>{c.entityName}</Lk>
+                    <Flag iso2={c.entityIso2} />
                     {c.entityMeta && <small>{c.entityMeta}</small>}
                   </h4>
                   <p>

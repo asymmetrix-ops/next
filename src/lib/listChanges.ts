@@ -1,3 +1,4 @@
+import { readHqCountryIso2 } from "@/lib/dealRadar";
 import type { ListChange } from "@/components/portfolio/summary/types";
 
 const XANO_LIST_CHANGES_BASE = "https://xdil-abvj-o7rq.e2.xano.io/api:jlAOWruI";
@@ -52,6 +53,7 @@ function toItem(raw: unknown): ListChange | null {
     entityName,
     entityHref: base && Number.isFinite(id) && id > 0 ? `${base}/${id}` : undefined,
     entityMeta: meta,
+    entityIso2: readHqCountryIso2(r),
     field: str(r.field),
     from: str(r.from),
     to: str(r.to),

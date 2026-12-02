@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { resolveCompanyLogoSrc } from "@/lib/companyLogo";
+import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
 import type {
   ListCompItem,
   ListDealRadarItem,
@@ -11,6 +12,11 @@ import type {
   ListNewsItem,
   ListSummaryData,
 } from "./types";
+
+/** Country flag shown right after a company name (renders nothing without an ISO2). */
+export function Flag({ iso2 }: { iso2?: string | null }) {
+  return iso2 ? <CountryFlagImg iso2={iso2} /> : null;
+}
 
 /** Link when an href is known, otherwise styled text (no dead anchors). */
 export function Lk({ href, children }: { href?: string; children: React.ReactNode }) {
@@ -46,6 +52,7 @@ export function NewsRows({ items, loading }: { items: ListNewsItem[]; loading?: 
             <span>{n.dateLabel}</span>
             <span className="why">
               · {n.relation} <Lk href={n.entityHref}>{n.entityName}</Lk>
+              <Flag iso2={n.entityIso2} />
             </span>
           </div>
           <h4>{n.href ? <Link href={n.href} style={{ color: "inherit" }}>{n.title}</Link> : n.title}</h4>
@@ -104,6 +111,7 @@ export function EventsTable({ items, loading }: { items: ListEventItem[]; loadin
                   <React.Fragment key={`${p.role}-${p.name}`}>
                     {idx > 0 && <br />}
                     {p.role} <Lk href={p.href}>{p.name}</Lk>
+                    <Flag iso2={p.iso2} />
                   </React.Fragment>
                 ))}
               </td>
@@ -130,7 +138,7 @@ export function DealRadarTable({ items, loading }: { items: ListDealRadarItem[];
       <tbody>
         {items.map((d) => (
           <tr key={d.id}>
-            <td>{d.href ? <Link className="co" href={d.href}>{d.company}</Link> : <span className="co" style={{ fontWeight: 700, color: "var(--lp-blue-600)" }}>{d.company}</span>}</td>
+            <td>{d.href ? <Link className="co" href={d.href}>{d.company}</Link> : <span className="co" style={{ fontWeight: 700, color: "var(--lp-blue-600)" }}>{d.company}</span>}<Flag iso2={d.iso2} /></td>
             <td className="c">
               <div className="secs">
                 {d.sectors.map((s) => (
@@ -205,6 +213,7 @@ export function CompsTable({
                 <CompLogo comp={c} />
                 <div>
                   {c.href ? <Link className="co" href={c.href}>{c.target}</Link> : <span className="co" style={{ fontWeight: 700, color: "var(--lp-blue-600)" }}>{c.target}</span>}
+                  <Flag iso2={c.iso2} />
                   <small>{c.subtitle}</small>
                 </div>
               </div>
