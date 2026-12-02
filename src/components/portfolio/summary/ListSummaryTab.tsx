@@ -19,6 +19,7 @@ import {
 type Props = {
   data: ListSummaryData;
   entityCount: number;
+  compositionLoading?: boolean;
   onGo: (tab: ListSubTab) => void;
 };
 
@@ -77,7 +78,7 @@ function PartyRows({ parties }: { parties: ListActiveParty[] }) {
   );
 }
 
-export function ListSummaryTab({ data, entityCount, onGo }: Props) {
+export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: Props) {
   const [partyView, setPartyView] = useState<"inv" | "adv">("inv");
   const { changes } = data;
 
@@ -198,11 +199,18 @@ export function ListSummaryTab({ data, entityCount, onGo }: Props) {
             <h3>List composition</h3>
             <div className="r"><span className="s">{entityCount} entities</span></div>
           </div>
-          <div className="cmp">
-            <CompositionBlock title="Entity type" segments={data.composition.entityType} />
-            <CompositionBlock title="Company ownership" segments={data.composition.ownership} />
-            <CompositionBlock title="Top secondary sectors" segments={data.composition.secondarySectors} />
-          </div>
+          {data.composition.entityType.length +
+            data.composition.ownership.length +
+            data.composition.secondarySectors.length ===
+          0 ? (
+            <div className="empty">{compositionLoading ? "Loading…" : "No composition data for this list yet."}</div>
+          ) : (
+            <div className="cmp">
+              <CompositionBlock title="Entity type" segments={data.composition.entityType} />
+              <CompositionBlock title="Company ownership" segments={data.composition.ownership} />
+              <CompositionBlock title="Top secondary sectors" segments={data.composition.secondarySectors} />
+            </div>
+          )}
         </div>
 
         {/* Most active */}

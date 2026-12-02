@@ -24,7 +24,7 @@ type Props = {
 };
 
 export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChange, entitiesSlot }: Props) {
-  const { data, isSample } = useListSummary(listId);
+  const { data, isSample, loading } = useListSummary(listId);
 
   const tabs: { id: ListSubTab; label: string; count?: number | string; accent?: boolean }[] = [
     { id: "summary", label: "Summary" },
@@ -94,7 +94,7 @@ export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChan
       </div>
 
       <div className="body">
-        {subTab === "summary" && <ListSummaryTab data={data} entityCount={entityCount} onGo={go} />}
+        {subTab === "summary" && <ListSummaryTab data={data} entityCount={entityCount} compositionLoading={loading} onGo={go} />}
         {subTab === "entities" && entitiesSlot}
         {subTab === "news" && <ListNewsTab data={data} />}
         {subTab === "insights" && <ListInsightsTab data={data} />}
