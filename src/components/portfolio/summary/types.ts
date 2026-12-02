@@ -110,9 +110,9 @@ export type ListAlertSettings = {
   news: boolean;
   insights: boolean;
   events: boolean;
-  /** deliver_to includes "bell". */
+  /** Shown in the bell. */
   inApp: boolean;
-  /** deliver_to includes "email". */
+  /** Included in the platform email digest (only if the user has turned the email on in settings). */
   dailyDigest: boolean;
 };
 

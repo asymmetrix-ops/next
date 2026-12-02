@@ -390,25 +390,28 @@ export async function fetchListMostActive(
 }
 
 // ── Alerts ──────────────────────────────────────────────────────────────
+// Xano GET/PUT lists/{id}/alerts. Every switch is on unless it is explicitly false.
 type RawAlerts = {
-  new_entity?: boolean;
+  notify?: boolean;
+  new_entity_added?: boolean;
   news?: boolean;
   insights?: boolean;
   corporate_events?: boolean;
-  deliver_to?: string[] | null;
-  notify?: boolean;
+  /** Shown in the bell. */
+  in_app?: boolean;
+  /** Included in the platform email digest. */
+  daily_digest?: boolean;
 };
 
 function toAlerts(r: RawAlerts): ListAlertSettings {
   return {
     notify: r.notify !== false,
-    newEntity: r.new_entity !== false,
+    newEntity: r.new_entity_added !== false,
     news: r.news !== false,
     insights: r.insights !== false,
     events: r.corporate_events !== false,
-    // Empty/missing deliver_to means the default channel (bell).
-    inApp: Array.isArray(r.deliver_to) ? r.deliver_to.includes("bell") : true,
-    dailyDigest: Array.isArray(r.deliver_to) ? r.deliver_to.includes("email") : false,
+    inApp: r.in_app !== false,
+    dailyDigest: r.daily_digest !== false,
   };
 }
 
@@ -417,11 +420,11 @@ export async function fetchListAlerts(listId: number, signal?: AbortSignal): Pro
   return toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { signal }));
 }
 
-/** PATCH lists/{id}/alerts — partial: fields not sent keep their value. */
+/** PUT lists/{id}/alerts — partial: keys not sent keep their value. */
 export async function saveListAlerts(
   listId: number,
   patch: Partial<ListAlertSettings>,
-  /** Full state after the patch; deliver_to is sent as a whole array. */
+  /** Full state after the patch (used to keep the master switch when only it changes). */
   next?: ListAlertSettings
 ): Promise<ListAlertSettings> {
   // The master switch has its own endpoint.
@@ -433,13 +436,14 @@ export async function saveListAlerts(
     const saved = await saveListAlerts(listId, rest, next);
     return { ...saved, notify };
   }
-  const body: RawAlerts = {};
-  if (patch.newEntity !== undefined) body.new_entity = patch.newEntity;
-  if (patch.news !== undefined) body.news = patch.news;
-  if (patch.insights !== undefined) body.insights = patch.insights;
-  if (patch.events !== undefined) body.corporate_events = patch.events;
-  if ((patch.inApp !== undefined || patch.dailyDigest !== undefined) && next) {
-    body.deliver_to = [...(next.inApp ? ["bell"] : []), ...(next.dailyDigest ? ["email"] : [])];
-  }
-  return toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { method: "PATCH", body }));
+  const settings: RawAlerts = {};
+  if (patch.newEntity !== undefined) settings.new_entity_added = patch.newEntity;
+  if (patch.news !== undefined) settings.news = patch.news;
+  if (patch.insights !== undefined) settings.insights = patch.insights;
+  if (patch.events !== undefined) settings.corporate_events = patch.events;
+  if (patch.inApp !== undefined) settings.in_app = patch.inApp;
+  if (patch.dailyDigest !== undefined) settings.daily_digest = patch.dailyDigest;
+  const saved = toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { method: "PUT", body: { settings } }));
+  // PUT does not return the master switch; keep the one we already know.
+  return { ...saved, notify: next ? next.notify : saved.notify };
 }

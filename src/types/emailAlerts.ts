@@ -66,7 +66,8 @@ export interface EmailAlert {
     | "digest"
     | "deal_radar"
     | "weekly_news"
-    | "news";
+    | "news"
+    | "platform_notifications";
   email_frequency: "as_added" | "daily" | "weekly";
   day_of_week: string | null;
   timezone: string;

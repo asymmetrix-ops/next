@@ -152,9 +152,12 @@ export function isWeeklyNewsAlert(alert: EmailAlert): boolean {
   return alert.item_type === "weekly_news";
 }
 
-/** Alerts shown in the editable list (Weekly News has its own fixed row). */
+/**
+ * Alerts shown in the editable list. Weekly News has its own fixed row, and the platform
+ * notifications digest is switched in Settings → Notifications (one email per user).
+ */
 export function isListedAlert(alert: EmailAlert): boolean {
-  return !isWeeklyNewsAlert(alert);
+  return !isWeeklyNewsAlert(alert) && alert.item_type !== "platform_notifications";
 }
 
 function sectionsOf(alert: EmailAlert): EmailSection[] {
@@ -162,6 +165,7 @@ function sectionsOf(alert: EmailAlert): EmailSection[] {
   if (stored && stored.length) return stored;
   if (alert.item_type === "digest") return LEGACY_DIGEST_SECTIONS;
   if (alert.item_type === "weekly_news") return ["news"];
+  if (alert.item_type === "platform_notifications") return [];
   return [alert.item_type];
 }
 

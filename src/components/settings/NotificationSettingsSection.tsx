@@ -8,6 +8,12 @@ import {
   saveNotificationSettings,
   type NotificationSettings,
 } from "@/lib/platformNotifications";
+import {
+  fetchPlatformDigest,
+  savePlatformDigest,
+  type PlatformDigest,
+  type PlatformDigestPatch,
+} from "@/lib/platformEmailDigest";
 
 /** Event types the platform emits (the bell lists these; anything muted is added too). */
 const KNOWN_TYPES = ["followed_company_update", "followed_investor_update", "smart_list_companies_added"];
@@ -33,6 +39,90 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
   );
 }
 
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+function EmailSummaryRow() {
+  const [digest, setDigest] = useState<PlatformDigest | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPlatformDigest()
+      .then((d) => alive && setDigest(d))
+      .catch(() => undefined)
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const save = (patch: PlatformDigestPatch) => {
+    const previous = digest;
+    if (digest) setDigest({ ...digest, ...patch });
+    setSaving(true);
+    savePlatformDigest(previous, patch)
+      .then(setDigest)
+      .catch(() => {
+        setDigest(previous);
+        toast.error("Could not save email settings");
+      })
+      .finally(() => setSaving(false));
+  };
+
+  const on = digest?.active === true;
+  const field = "rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900";
+
+  return (
+    <div className="px-6 py-3.5">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold text-gray-900">Email summary</div>
+          <div className="text-xs text-gray-500 mt-0.5">
+            One email with what you have not seen in the bell, grouped by list. Each list can be left out in its alert settings.
+          </div>
+        </div>
+        <Toggle checked={on} label="Email summary" onChange={(v) => !saving && loaded && save({ active: v })} />
+      </div>
+      {on && digest && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Email frequency"
+            className={field}
+            value={digest.frequency}
+            onChange={(e) => save({ frequency: e.target.value === "weekly" ? "weekly" : "daily" })}
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+          {digest.frequency === "weekly" && (
+            <select
+              aria-label="Day of the week"
+              className={field}
+              value={digest.dayOfWeek}
+              onChange={(e) => save({ dayOfWeek: e.target.value })}
+            >
+              {WEEKDAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d.charAt(0).toUpperCase() + d.slice(1)}
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            aria-label="Send time"
+            type="time"
+            className={field}
+            value={digest.sendTime}
+            onChange={(e) => e.target.value && save({ sendTime: e.target.value })}
+          />
+          <span className="text-xs text-gray-500">{digest.timezone}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function NotificationSettingsSection() {
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [failed, setFailed] = useState(false);
@@ -45,7 +135,7 @@ export function NotificationSettingsSection() {
     return () => ac.abort();
   }, []);
 
-  const persist = (patch: Partial<{ mutedEvents: string[]; dailyEmail: boolean }>) => {
+  const persist = (patch: Partial<{ mutedEvents: string[] }>) => {
     if (!settings) return;
     const previous = settings;
     setSettings({ ...settings, ...patch });
@@ -89,13 +179,7 @@ export function NotificationSettingsSection() {
               </div>
             );
           })}
-          <div className="flex items-center justify-between gap-4 px-6 py-3.5">
-            <div>
-              <div className="text-sm font-semibold text-gray-900">Daily email summary</div>
-              <div className="text-xs text-gray-500 mt-0.5">A once-a-day email with what you missed.</div>
-            </div>
-            <Toggle checked={settings.dailyEmail} label="Daily email summary" onChange={(v) => persist({ dailyEmail: v })} />
-          </div>
+          <EmailSummaryRow />
         </div>
       )}
     </div>

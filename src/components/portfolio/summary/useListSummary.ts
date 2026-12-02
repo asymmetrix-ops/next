@@ -34,7 +34,7 @@ const DEFAULT_ALERTS: ListAlertSettings = {
   insights: true,
   events: true,
   inApp: true,
-  dailyDigest: false,
+  dailyDigest: true,
 };
 
 type Section<T> = { data: T; loading: boolean };

@@ -1,3 +1,4 @@
+import { ensurePlatformDigestQuietly } from "@/lib/platformEmailDigest";
 import { authService } from "@/lib/auth";
 import { trackKeyAction } from "@/lib/tracking";
 import { extractPortfolioList, parseUserId } from "@/lib/portfolioListUtils";
@@ -117,6 +118,7 @@ export async function createUserListInXano(listName: string): Promise<unknown> {
   }
 
   trackKeyAction({ section: "lists", action: "list_created", actionDetail: "empty_list" });
+  ensurePlatformDigestQuietly();
   return data;
 }
 

@@ -1,3 +1,4 @@
+import { ensurePlatformDigestQuietly } from "@/lib/platformEmailDigest";
 import type { PortfolioEntityType } from "@/lib/portfolioEntity";
 import { trackKeyAction } from "@/lib/tracking";
 import {
@@ -166,5 +167,6 @@ export async function bulkCreateListWithEntities(
     actionDetail: `from_${input.entityType}`,
     resultsCount: ids.length,
   });
+  ensurePlatformDigestQuietly();
   return result;
 }
