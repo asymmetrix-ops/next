@@ -147,14 +147,14 @@ export function ListEntityTabs({ listId, rows, loading, onChanged }: Props) {
               aria-selected={selected}
               onClick={() => setPicked(type)}
               className={[
-                "px-4 py-2 rounded-full border text-sm font-semibold whitespace-nowrap",
+                "h-8 px-3.5 rounded-full border text-[13px] font-bold whitespace-nowrap",
                 selected
-                  ? "bg-slate-900 border-slate-900 text-white"
-                  : "bg-white border-gray-200 text-gray-700 hover:border-gray-400",
+                  ? "bg-[#0A0E1A] border-[#0A0E1A] text-white"
+                  : "bg-white border-[#E4E8F2] text-[#1E2536] hover:border-[#8A93A8]",
               ].join(" ")}
             >
               {TYPE_LABELS[type]}{" "}
-              <span className={selected ? "text-white/70" : "text-gray-400"}>
+              <span className={selected ? "text-white/70 font-semibold" : "text-[#6B7488] font-semibold"}>
                 {byType.get(type)?.length ?? 0}
               </span>
             </button>

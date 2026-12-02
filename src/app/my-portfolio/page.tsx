@@ -214,6 +214,7 @@ export default function MyPortfolioPage() {
   // ---- Tab state ----
   const [activeTabId, setActiveTabId] = useState<string>(ALL_FOLLOWED_TAB);
   const [listSubTab, setListSubTab] = useState<ListSubTab>("summary");
+  const [showAddEntities, setShowAddEntities] = useState(false);
 
   // Each list opens on its Summary sub-tab.
   useEffect(() => {
@@ -967,7 +968,7 @@ export default function MyPortfolioPage() {
         )}
 
         {/* Tab bar */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
+        <div className="lists-row flex flex-wrap items-center gap-2 mb-[18px]">
           {/* All Followed tab */}
           <TabButton
             label="All Followed"
@@ -1039,7 +1040,17 @@ export default function MyPortfolioPage() {
             onSubTabChange={setListSubTab}
             entitiesSlot={
               <>
-                {followMoreSection}
+                <div className="etyp" style={{ justifyContent: "flex-end", marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    className="ob pr"
+                    aria-expanded={showAddEntities}
+                    onClick={() => setShowAddEntities((v) => !v)}
+                  >
+                    {showAddEntities ? "Close" : "+ Add entities"}
+                  </button>
+                </div>
+                {showAddEntities && followMoreSection}
                 <ListEntityTabs
                   listId={activePortfolio.id}
                   rows={rows}
@@ -1206,25 +1217,25 @@ function PortfolioTabWithActions({
   return (
     <div
       className={[
-        "group/tab flex items-center shrink-0 rounded-full border transition-colors",
+        "group/tab flex items-center shrink-0 h-[34px] rounded-full border transition-colors",
         active
-          ? "border-blue-600 bg-blue-600"
-          : "border-gray-200 bg-white hover:border-blue-200",
+          ? "border-[var(--lp-blue-600)] bg-[var(--lp-blue-600)]"
+          : "border-[var(--lp-line)] bg-white hover:border-[var(--lp-blue-200)]",
       ].join(" ")}
     >
       <button
         type="button"
         onClick={onSelect}
         className={[
-          "flex items-center gap-2 pl-4 pr-2 py-2 text-sm font-semibold whitespace-nowrap",
-          active ? "text-white" : "text-gray-700 group-hover/tab:text-gray-900",
+          "flex items-center gap-2 pl-3.5 pr-2 h-full text-[13px] font-semibold whitespace-nowrap",
+          active ? "text-white" : "text-[var(--lp-ink-2)]",
         ].join(" ")}
       >
         {label}
         <span
           className={[
-            "text-xs font-bold tabular-nums",
-            active ? "text-white/75" : "text-gray-400",
+            "text-[11.5px] font-bold tabular-nums",
+            active ? "text-white/75" : "text-[var(--lp-muted)]",
           ].join(" ")}
         >
           {count}
@@ -1277,17 +1288,17 @@ function TabButton({
       onClick={onClick}
       disabled={loading}
       className={[
-        "flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full border whitespace-nowrap transition-colors",
+        "flex items-center gap-2 px-3.5 h-[34px] text-[13px] font-semibold rounded-full border whitespace-nowrap transition-colors",
         active
-          ? "border-blue-600 bg-blue-600 text-white"
-          : "border-gray-200 bg-white text-gray-700 hover:border-blue-200",
+          ? "border-[var(--lp-blue-600)] bg-[var(--lp-blue-600)] text-white"
+          : "border-[var(--lp-line)] bg-white text-[var(--lp-ink-2)] hover:border-[var(--lp-blue-200)]",
       ].join(" ")}
     >
       {label}
       <span
         className={[
-          "text-xs font-bold tabular-nums",
-          active ? "text-white/75" : "text-gray-400",
+          "text-[11.5px] font-bold tabular-nums",
+          active ? "text-white/75" : "text-[var(--lp-muted)]",
         ].join(" ")}
       >
         {loading ? "…" : count}

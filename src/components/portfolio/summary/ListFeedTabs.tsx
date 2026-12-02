@@ -42,7 +42,6 @@ export function NewsRows({ items }: { items: ListNewsItem[]; compact?: boolean }
             <span className="why">
               · {n.relation} <Lk href={n.entityHref}>{n.entityName}</Lk>
             </span>
-            {n.isNew && <span className="newt">New</span>}
           </div>
           <h4>{n.href ? <Link href={n.href} style={{ color: "inherit" }}>{n.title}</Link> : n.title}</h4>
         </div>
