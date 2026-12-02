@@ -23,6 +23,8 @@ export interface EmailAlertFilters {
   primary_sectors?: number[];
   /** Email preferences: minimum company employees (LinkedIn); absent or 0 = no minimum. */
   min_employees?: number;
+  /** Email preferences: company size bucket ids (e.g. "11-50"); absent or empty = all sizes. */
+  employee_buckets?: string[];
 }
 
 export type EmailSection =
@@ -52,6 +54,8 @@ export interface EmailAlertFiltersWire {
   primary_sectors?: number[];
   /** Email preferences: minimum company employees (LinkedIn); absent or 0 = no minimum. */
   min_employees?: number;
+  /** Email preferences: company size bucket ids (e.g. "11-50"); absent or empty = all sizes. */
+  employee_buckets?: string[];
 }
 
 export type EmailAlertContentType = "preview" | "full_body" | "digest";

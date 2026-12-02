@@ -12,6 +12,7 @@ import {
   EMAIL_FREQUENCY_OPTIONS,
   EMAIL_SCOPE_OPTIONS,
   EMAIL_SECTION_OPTIONS,
+  EMPLOYEE_BUCKET_OPTIONS,
   MIN_EMPLOYEES_OPTIONS,
   summariseFilters,
   WEEKDAY_OPTIONS,
@@ -310,6 +311,18 @@ export function EmailEditorPanel({
                   with no employee count, and items with no linked company, are still included.
                 </p>
               )}
+            </Field>
+
+            <Field
+              label="Company size range"
+              hint="Corporate Events, Insights & Analysis and News"
+            >
+              <EmailPrefsMultiSelect
+                options={EMPLOYEE_BUCKET_OPTIONS}
+                selected={draft.employeeBuckets}
+                onChange={(employeeBuckets) => patch({ employeeBuckets })}
+                allLabel="All sizes"
+              />
             </Field>
 
             {hasCe && (

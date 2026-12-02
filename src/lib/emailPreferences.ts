@@ -118,6 +118,17 @@ export const MIN_EMPLOYEES_OPTIONS: { value: number; label: string }[] = [
   { value: 5000, label: "5,000+ employees" },
 ];
 
+/** Company size buckets, same ranges as the platform company size filter. */
+export const EMPLOYEE_BUCKET_OPTIONS: { value: string; label: string }[] = [
+  { value: "1-10", label: "1–10" },
+  { value: "11-50", label: "11–50" },
+  { value: "51-200", label: "51–200" },
+  { value: "201-500", label: "201–500" },
+  { value: "501-1000", label: "501–1,000" },
+  { value: "1001-5000", label: "1,001–5,000" },
+  { value: "5001+", label: "5,001+" },
+];
+
 export function sectionLabel(section: EmailSection): string {
   return SECTION_LABEL[section];
 }
@@ -137,6 +148,8 @@ export interface EmailPref {
   primarySectors: number[];
   /** Minimum company employees (LinkedIn count); 0 = no minimum. */
   minEmployees: number;
+  /** Company size bucket ids; empty = all sizes. */
+  employeeBuckets: string[];
   /** Corporate Events only; empty = all. */
   dealTypes: string[];
   fundingStages: string[];
@@ -211,6 +224,7 @@ export function alertToPref(alert: EmailAlert): EmailPref {
     countries: filters.countries ?? [],
     primarySectors: filters.primary_sectors ?? [],
     minEmployees: filters.min_employees ?? 0,
+    employeeBuckets: filters.employee_buckets ?? [],
     dealTypes: filters.deal_types ?? [],
     fundingStages: filters.funding_stages ?? [],
     frequency: alert.email_frequency,
@@ -249,6 +263,15 @@ export function prefToAlert(pref: EmailPref, base: EmailAlert): EmailAlert {
   } else {
     delete filters.min_employees;
   }
+  // All buckets selected is the same as no filter, so it is not stored.
+  if (
+    pref.employeeBuckets.length > 0 &&
+    pref.employeeBuckets.length < EMPLOYEE_BUCKET_OPTIONS.length
+  ) {
+    filters.employee_buckets = pref.employeeBuckets;
+  } else {
+    delete filters.employee_buckets;
+  }
   if (itemType === "digest") {
     filters.sections = pref.sections;
   } else {
@@ -281,6 +304,7 @@ export function newEmailPref(defaults: {
     countries: [],
     primarySectors: [],
     minEmployees: 0,
+    employeeBuckets: [],
     dealTypes: [],
     fundingStages: [],
     frequency: "daily",
@@ -320,6 +344,9 @@ export function summariseFilters(
   ];
   if (pref.minEmployees > 0) {
     parts.push(`Company size: ${pref.minEmployees.toLocaleString("en-GB")}+ employees`);
+  }
+  if (pref.employeeBuckets.length > 0 && pref.employeeBuckets.length < EMPLOYEE_BUCKET_OPTIONS.length) {
+    parts.push(`Company size: ${pref.employeeBuckets.join(", ")} employees`);
   }
   if (pref.sections.includes("corporate_events")) {
     if (pref.dealTypes.length) parts.push(joinNames(pref.dealTypes));
