@@ -30,6 +30,12 @@ type Props = {
   loading: boolean;
   /** Called after entities were removed so the page can reload the list. */
   onChanged: () => void | Promise<void>;
+  /** Entities added in the last 30 days (shown as the blue "new" tag). */
+  newCount?: number;
+  /** Right end of the type row, e.g. the "+ Add entities" button. */
+  actions?: React.ReactNode;
+  /** Rendered right under the type row (e.g. the add-entities search). */
+  belowTabs?: React.ReactNode;
 };
 
 const TYPE_ORDER: PortfolioEntityType[] = [
@@ -72,7 +78,7 @@ function formatDate(iso: string | null | undefined): string {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function ListEntityTabs({ listId, rows, loading, onChanged }: Props) {
+export function ListEntityTabs({ listId, rows, loading, onChanged, newCount = 0, actions, belowTabs }: Props) {
   const [picked, setPicked] = useState<PortfolioEntityType | null>(null);
   const [info, setInfo] = useState<ListSources | null>(null);
   const [version, setVersion] = useState(0);
@@ -133,10 +139,12 @@ export function ListEntityTabs({ listId, rows, loading, onChanged }: Props) {
 
   const activeRows = byType.get(active) ?? [];
   const sources = (info?.sources ?? []).filter((s) => s.entity_type === active);
+  const filterCount = sources.filter((x) => x.kind === "filters").reduce((n, x) => n + (x.added || 0), 0);
+  const manualCount = sources.filter((x) => x.kind === "manual").reduce((n, x) => n + (x.added || 0), 0);
 
   return (
     <div className="mb-6">
-      <div className="flex flex-wrap gap-2 mb-4" role="tablist">
+      <div className="etyp" role="tablist">
         {tabs.map((type) => {
           const selected = type === active;
           return (
@@ -146,21 +154,30 @@ export function ListEntityTabs({ listId, rows, loading, onChanged }: Props) {
               role="tab"
               aria-selected={selected}
               onClick={() => setPicked(type)}
-              className={[
-                "h-8 px-3.5 rounded-full border text-[13px] font-bold whitespace-nowrap",
-                selected
-                  ? "bg-[#0A0E1A] border-[#0A0E1A] text-white"
-                  : "bg-white border-[#E4E8F2] text-[#1E2536] hover:border-[#8A93A8]",
-              ].join(" ")}
+              className={selected ? "on" : ""}
             >
-              {TYPE_LABELS[type]}{" "}
-              <span className={selected ? "text-white/70 font-semibold" : "text-[#6B7488] font-semibold"}>
-                {byType.get(type)?.length ?? 0}
-              </span>
+              {TYPE_LABELS[type]} <b>{byType.get(type)?.length ?? 0}</b>
             </button>
           );
         })}
+        <span className="src">
+          {newCount > 0 && <span className="newt big">{newCount} new in last 30 days</span>}
+          {filterCount > 0 && (
+            <>
+              <span className="tag lk">Linked to filters</span>
+              {filterCount}
+            </>
+          )}
+          {manualCount > 0 && (
+            <>
+              <span className="tag mn">Added manually</span>
+              {manualCount}
+            </>
+          )}
+          {actions && <span style={{ marginLeft: 10, display: "inline-flex" }}>{actions}</span>}
+        </span>
       </div>
+      {belowTabs}
 
       <ListSourceChips
         entityType={active}

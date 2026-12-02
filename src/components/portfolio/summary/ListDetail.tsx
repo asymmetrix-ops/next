@@ -20,7 +20,7 @@ type Props = {
   subTab: ListSubTab;
   onSubTabChange: (tab: ListSubTab) => void;
   /** Real entities experience (follow search + per-type tables). */
-  entitiesSlot: React.ReactNode;
+  entitiesSlot: (ctx: { newCount: number }) => React.ReactNode;
 };
 
 export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChange, entitiesSlot }: Props) {
@@ -91,7 +91,7 @@ export function ListDetail({ listId, listName, entityCount, subTab, onSubTabChan
 
       <div className="body">
         {subTab === "summary" && <ListSummaryTab data={data} entityCount={entityCount} compositionLoading={loading} onGo={go} />}
-        {subTab === "entities" && entitiesSlot}
+        {subTab === "entities" && entitiesSlot({ newCount: data.changes.added })}
         {subTab === "news" && <ListNewsTab data={data} />}
         {subTab === "insights" && <ListInsightsTab data={data} />}
         {subTab === "dealRadar" && <ListDealRadarTab data={data} />}

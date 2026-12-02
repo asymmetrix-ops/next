@@ -364,3 +364,9 @@
 .ls .chipf.on{background:var(--lp-blue-50);border-color:var(--lp-blue-200);color:var(--lp-blue-700)}
 .ls .rowlink{color:inherit}
 .ls .body{min-width:0;overflow-x:auto}
+/* The app shell makes this wrapper a flex column; `margin:0 auto` on .page would
+   otherwise size it to its widest child (wide platform tables) and push content
+   off screen. Pin both to the available width. */
+.ls{width:100%;min-width:0;max-width:100%}
+.ls .page{width:100%;min-width:0}
+.ls .lhead{min-width:0}

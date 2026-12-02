@@ -1038,9 +1038,14 @@ export default function MyPortfolioPage() {
             entityCount={getTabCount(activePortfolio)}
             subTab={listSubTab}
             onSubTabChange={setListSubTab}
-            entitiesSlot={
-              <>
-                <div className="etyp" style={{ justifyContent: "flex-end", marginBottom: 12 }}>
+            entitiesSlot={({ newCount }) => (
+              <ListEntityTabs
+                listId={activePortfolio.id}
+                rows={rows}
+                loading={loading}
+                onChanged={reloadAfterFollowChange}
+                newCount={newCount}
+                actions={
                   <button
                     type="button"
                     className="ob pr"
@@ -1049,16 +1054,10 @@ export default function MyPortfolioPage() {
                   >
                     {showAddEntities ? "Close" : "+ Add entities"}
                   </button>
-                </div>
-                {showAddEntities && followMoreSection}
-                <ListEntityTabs
-                  listId={activePortfolio.id}
-                  rows={rows}
-                  loading={loading}
-                  onChanged={reloadAfterFollowChange}
-                />
-              </>
-            }
+                }
+                belowTabs={showAddEntities ? followMoreSection : null}
+              />
+            )}
           />
         ) : (
           <>
@@ -1227,7 +1226,7 @@ function PortfolioTabWithActions({
         type="button"
         onClick={onSelect}
         className={[
-          "flex items-center gap-2 pl-3.5 pr-2 h-full text-[13px] font-semibold whitespace-nowrap",
+          "flex items-center gap-2 pl-3.5 pr-3.5 group-hover/tab:pr-2 h-full text-[13px] font-semibold whitespace-nowrap",
           active ? "text-white" : "text-[var(--lp-ink-2)]",
         ].join(" ")}
       >
@@ -1241,7 +1240,7 @@ function PortfolioTabWithActions({
           {count}
         </span>
       </button>
-      <div className="flex items-center gap-0.5 pr-1.5 opacity-0 group-hover/tab:opacity-100 transition-opacity">
+      <div className="flex items-center gap-0.5 max-w-0 overflow-hidden opacity-0 group-hover/tab:max-w-[56px] group-hover/tab:pr-1.5 group-hover/tab:opacity-100 transition-all">
         <button
           type="button"
           title="Rename portfolio"
