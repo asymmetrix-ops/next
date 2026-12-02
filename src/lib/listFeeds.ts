@@ -369,43 +369,40 @@ export async function fetchListMostActive(
 }
 
 // ── Alerts ──────────────────────────────────────────────────────────────
-type RawAlerts = Partial<Record<"new_entity_added" | "news" | "insights" | "corporate_events" | "in_app" | "daily_digest", boolean>>;
+type RawAlerts = {
+  new_entity?: boolean;
+  news?: boolean;
+  insights?: boolean;
+  corporate_events?: boolean;
+  deliver_to?: string[] | null;
+};
 
 function toAlerts(r: RawAlerts): ListAlertSettings {
   return {
-    newEntity: r.new_entity_added !== false,
+    newEntity: r.new_entity !== false,
     news: r.news !== false,
     insights: r.insights !== false,
     events: r.corporate_events !== false,
-    inApp: r.in_app !== false,
-    dailyDigest: r.daily_digest !== false,
+    // Empty/missing deliver_to means the default channel (bell).
+    inApp: Array.isArray(r.deliver_to) ? r.deliver_to.includes("bell") : true,
   };
 }
-
-const ALERT_KEYS: Record<keyof ListAlertSettings, string> = {
-  newEntity: "new_entity_added",
-  news: "news",
-  insights: "insights",
-  events: "corporate_events",
-  inApp: "in_app",
-  dailyDigest: "daily_digest",
-};
 
 /** GET lists/{id}/alerts */
 export async function fetchListAlerts(listId: number, signal?: AbortSignal): Promise<ListAlertSettings> {
   return toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { signal }));
 }
 
-/** PUT lists/{id}/alerts — keys not sent keep their value. */
+/** PATCH lists/{id}/alerts — partial: fields not sent keep their value. */
 export async function saveListAlerts(
   listId: number,
   patch: Partial<ListAlertSettings>
 ): Promise<ListAlertSettings> {
-  const settings: Record<string, boolean> = {};
-  for (const [k, v] of Object.entries(patch) as [keyof ListAlertSettings, boolean][]) {
-    settings[ALERT_KEYS[k]] = v;
-  }
-  return toAlerts(
-    await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { method: "PUT", body: { settings } })
-  );
+  const body: RawAlerts = {};
+  if (patch.newEntity !== undefined) body.new_entity = patch.newEntity;
+  if (patch.news !== undefined) body.news = patch.news;
+  if (patch.insights !== undefined) body.insights = patch.insights;
+  if (patch.events !== undefined) body.corporate_events = patch.events;
+  if (patch.inApp !== undefined) body.deliver_to = patch.inApp ? ["bell"] : [];
+  return toAlerts(await call<RawAlerts>(USER, `/lists/${listId}/alerts`, { method: "PATCH", body }));
 }

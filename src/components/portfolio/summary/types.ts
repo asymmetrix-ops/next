@@ -103,8 +103,8 @@ export type ListAlertSettings = {
   news: boolean;
   insights: boolean;
   events: boolean;
+  /** deliver_to includes "bell". */
   inApp: boolean;
-  dailyDigest: boolean;
 };
 
 export type ListSummaryData = {
