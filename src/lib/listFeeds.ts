@@ -203,24 +203,32 @@ export async function fetchListEvents(
     const others = Array.isArray(r.other_counterparties) ? (r.other_counterparties as Raw[]) : [];
     const advisors = Array.isArray(r.advisors) ? (r.advisors as Raw[]) : [];
     const parties: ListEventItem["parties"] = [];
-    for (const o of others) {
-      const c = (o._new_company ?? {}) as Raw;
+    const company = (x: Raw): Raw => ((x._new_company ?? x.new_company ?? x.company ?? x) as Raw) || {};
+    const seen = new Set<string>();
+    const push = (role: string, c: Raw, advisor: boolean) => {
+      const name = str(c.name) || str(c.company_name);
+      if (!name) return;
+      const key = `${role}|${name}`;
+      if (seen.has(key)) return;
+      seen.add(key);
       const id = num(c.id);
-      const role = str(((o._counterparty_type ?? {}) as Raw).counterparty_status);
-      if (!str(c.name)) continue;
+      const isInvestor = Boolean(c._is_that_investor);
       parties.push({
-        role: role || "Party",
-        name: str(c.name),
-        href: id > 0 ? (c._is_that_investor ? `/investors/${id}` : `/company/${id}`) : undefined,
+        role,
+        name,
+        href: id > 0 ? (advisor ? `/advisor/${id}` : isInvestor ? `/investors/${id}` : `/company/${id}`) : undefined,
       });
+    };
+    for (const o of others) {
+      const ct = (o._counterparty_type ?? o._counterpartys_type ?? {}) as Raw;
+      push(str(ct.counterparty_status) || str(o.counterparty_status) || "Party", company(o), false);
     }
-    for (const a of advisors) {
-      const c = (a._new_company ?? {}) as Raw;
-      const id = num(c.id);
-      if (!str(c.name)) continue;
-      parties.push({ role: "Advisor", name: str(c.name), href: id > 0 ? `/advisor/${id}` : undefined });
+    for (const a of advisors) push("Advisor", company(a), true);
+    let value = formatCorporateEventAmountCell(r, "Undisclosed");
+    // The platform table dashes partnerships; the list view shows the stake when one is known.
+    if (/partnership/i.test(type) && (!value || value === "Undisclosed" || value === "-")) {
+      value = formatCorporateEventAmountCell({ ...r, deal_type: "" }, "Undisclosed");
     }
-    const value = formatCorporateEventAmountCell(r, "Undisclosed");
     return {
       id: String(r.id),
       title: str(r.description),
