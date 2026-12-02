@@ -4,6 +4,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { PlatformCurrencySettings } from "@/components/settings/PlatformCurrencySettings";
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
 import { EmailPreferencesSection } from "@/components/settings/EmailPreferencesSection";
+import { NotificationSettingsSection } from "@/components/settings/NotificationSettingsSection";
 import { DevicesSection } from "@/components/settings/DevicesSection";
 import AppShell from "@/components/layout/AppShell";
 
@@ -39,6 +40,8 @@ export default function SettingsPage() {
         <PlatformCurrencySettings />
 
         <ThemeSettings />
+
+        <NotificationSettingsSection />
 
         {Number.isFinite(userId) && <EmailPreferencesSection userId={userId} />}
 

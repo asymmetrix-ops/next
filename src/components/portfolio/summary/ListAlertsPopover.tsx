@@ -20,7 +20,6 @@ const ROWS: { key: keyof ListAlertSettings; title: string; help: string }[] = [
 export function ListAlertsPopover({ listName, settings, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
@@ -57,6 +56,16 @@ export function ListAlertsPopover({ listName, settings, onChange }: Props) {
           <h4>Alerts for this list</h4>
           <p>Get notified when something new involves an entity in {listName}.</p>
         </header>
+        <div className="row">
+          <div>
+            <b>Notify me</b>
+            <small>Master switch: turn off to stop every alert for this list.</small>
+          </div>
+          <label className="tg">
+            <input type="checkbox" checked={settings.notify} onChange={(e) => onChange({ notify: e.target.checked })} />
+            <span />
+          </label>
+        </div>
         {ROWS.map((r) => (
           <div className="row" key={r.key}>
             <div>

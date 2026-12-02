@@ -28,6 +28,7 @@ export type UseListSummaryResult = {
 };
 
 const DEFAULT_ALERTS: ListAlertSettings = {
+  notify: true,
   newEntity: true,
   news: true,
   insights: true,

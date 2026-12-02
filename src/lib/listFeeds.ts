@@ -1,4 +1,5 @@
 import { readHqCountryIso2 } from "@/lib/dealRadar";
+import { setListNotify } from "@/lib/platformNotifications";
 import { formatCorporateEventAmountCell } from "@/lib/corporateEventAmountDisplay";
 import { readPlatformCurrencyIdClient } from "@/lib/platformCurrency";
 import type {
@@ -395,10 +396,12 @@ type RawAlerts = {
   insights?: boolean;
   corporate_events?: boolean;
   deliver_to?: string[] | null;
+  notify?: boolean;
 };
 
 function toAlerts(r: RawAlerts): ListAlertSettings {
   return {
+    notify: r.notify !== false,
     newEntity: r.new_entity !== false,
     news: r.news !== false,
     insights: r.insights !== false,
@@ -421,6 +424,15 @@ export async function saveListAlerts(
   /** Full state after the patch; deliver_to is sent as a whole array. */
   next?: ListAlertSettings
 ): Promise<ListAlertSettings> {
+  // The master switch has its own endpoint.
+  if (patch.notify !== undefined) {
+    const notify = await setListNotify(listId, patch.notify);
+    const rest = { ...patch };
+    delete rest.notify;
+    if (Object.keys(rest).length === 0) return { ...(next as ListAlertSettings), notify };
+    const saved = await saveListAlerts(listId, rest, next);
+    return { ...saved, notify };
+  }
   const body: RawAlerts = {};
   if (patch.newEntity !== undefined) body.new_entity = patch.newEntity;
   if (patch.news !== undefined) body.news = patch.news;

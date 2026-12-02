@@ -25,6 +25,7 @@ import {
   MoonIcon,
   SunIcon,
 } from "@heroicons/react/24/outline";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { dashboardApiService } from "@/lib/dashboardApi";
@@ -450,6 +451,7 @@ export default function AppLeftNav({
           open ? "flex-row items-center gap-1" : "flex-col items-center gap-1"
         }`}
       >
+        <NotificationBell />
         <Link
           href="/settings"
           title="Settings"

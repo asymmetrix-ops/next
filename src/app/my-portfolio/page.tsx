@@ -221,6 +221,19 @@ export default function MyPortfolioPage() {
     setListSubTab("summary");
   }, [activeTabId]);
 
+  // Deep link from the bell: /my-portfolio?list=<id> opens that list once loaded.
+  const pendingListRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    pendingListRef.current = new URLSearchParams(window.location.search).get("list");
+  }, []);
+  useEffect(() => {
+    const want = pendingListRef.current;
+    if (!want || !namedPortfolios.some((p) => String(p.id) === want)) return;
+    pendingListRef.current = null;
+    setActiveTabId(want);
+  }, [namedPortfolios]);
+
   // Keep activeTabId valid when portfolios change
   useEffect(() => {
     if (activeTabId === ALL_FOLLOWED_TAB) return;

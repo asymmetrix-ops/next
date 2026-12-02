@@ -104,6 +104,8 @@ export type ListActiveParty = {
 };
 
 export type ListAlertSettings = {
+  /** Master switch for the list (lists/{id}/notify); true when unset. */
+  notify: boolean;
   newEntity: boolean;
   news: boolean;
   insights: boolean;
