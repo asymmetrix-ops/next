@@ -60,6 +60,15 @@ const EMAIL_SECTIONS: readonly EmailSection[] = [
   "deal_radar",
   "news",
 ];
+const EMPLOYEE_BUCKET_IDS = [
+  "1-10",
+  "11-50",
+  "51-200",
+  "201-500",
+  "501-1000",
+  "1001-5000",
+  "5001+",
+];
 const EMAIL_SCOPES: readonly EmailScope[] = ["all", "follow", "portfolio", "list"];
 
 /** Email-preferences extras that ride along in the filters JSON. */
@@ -96,6 +105,12 @@ function parsePreferenceExtras(
   const minEmployees = Number(source.min_employees);
   if (Number.isFinite(minEmployees) && minEmployees > 0) {
     out.min_employees = Math.floor(minEmployees);
+  }
+  if (Array.isArray(source.employee_buckets)) {
+    const buckets = source.employee_buckets.filter(
+      (v): v is string => typeof v === "string" && EMPLOYEE_BUCKET_IDS.includes(v)
+    );
+    if (buckets.length) out.employee_buckets = buckets;
   }
   return out;
 }
@@ -157,6 +172,9 @@ function buildFiltersWirePayload(
     // Only sent when set, so emails without a minimum are unchanged.
     ...(filters?.min_employees && filters.min_employees > 0
       ? { min_employees: filters.min_employees }
+      : {}),
+    ...(filters?.employee_buckets && filters.employee_buckets.length > 0
+      ? { employee_buckets: filters.employee_buckets }
       : {}),
   };
 }
