@@ -351,7 +351,13 @@ export async function fetchListMostActive(
   const rows = await call<Raw[]>(USER, `/lists/${listId}/most-active`, { params, signal: opts.signal });
   return (Array.isArray(rows) ? rows : []).map((r) => {
     const id = num(r.id);
-    const names = Array.isArray(r.items) ? (r.items as unknown[]).map(str).filter(Boolean) : [];
+    const names = Array.isArray(r.items) ? (r.items as unknown[])
+          .map((x) =>
+            typeof x === "string"
+              ? x.trim()
+              : str((x as Raw | null)?.name) || str((x as Raw | null)?.company_name) || str((x as Raw | null)?.title)
+          )
+          .filter(Boolean) : [];
     const count = num(r.count);
     const shown = names.slice(0, 3).join(", ");
     const more = names.length > 3 ? ` +${names.length - 3}` : "";
