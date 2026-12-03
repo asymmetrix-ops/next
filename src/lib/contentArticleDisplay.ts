@@ -23,6 +23,7 @@ type ContentTypeCarrier = {
   content_type?: string;
   ContentType?: string;
   contentType?: string;
+  Content?: { Content_type?: string; Content_Type?: string } | null;
 };
 
 export function getEffectiveContentType(article: ContentTypeCarrier): string {
@@ -31,6 +32,8 @@ export function getEffectiveContentType(article: ContentTypeCarrier): string {
     article.content_type ||
     article.ContentType ||
     article.contentType ||
+    article.Content?.Content_type ||
+    article.Content?.Content_Type ||
     ""
   ).trim();
 }
