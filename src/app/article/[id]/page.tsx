@@ -2022,15 +2022,31 @@ const ArticleDetailPage = () => {
 
               if (!overview && !financial) return null;
 
-              const hqLocation = overview?.hq_location
-                ? [
-                    overview.hq_location.city,
-                    overview.hq_location.state_province_county,
-                    overview.hq_location.country,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")
-                : "-";
+              // City, State, Country. The focus endpoint's hq_location may
+              // omit the state, so fall back to the article payload's
+              // companies_of_focus[]._locations for the same company.
+              const focusIds = [
+                companyOfFocus.new_company_id,
+                companyOfFocus.company_id,
+                companyOfFocus.id,
+              ].filter((v): v is number => typeof v === "number" && v > 0);
+              const articleLoc = article?.companies_of_focus?.find((c) =>
+                focusIds.includes(c.id)
+              )?._locations;
+              const hq = overview?.hq_location;
+              const hqCity = hq?.city || articleLoc?.City || "";
+              const hqCountryRaw = hq?.country || articleLoc?.Country || "";
+              const hqCountry = /^(us|usa|u\.s\.a?\.?|united states of america)$/i.test(
+                hqCountryRaw.trim()
+              )
+                ? "United States"
+                : hqCountryRaw;
+              const hqState = hq?.state_province_county || articleLoc?.State__Province__County || "";
+              const hqLocation =
+                [hqCity, hqState, hqCountry]
+                  .map((s) => (s ?? "").trim())
+                  .filter(Boolean)
+                  .join(", ") || "-";
 
               const yearFounded = formatCompanyOfFocusYearFounded(
                 overview?.year_founded
