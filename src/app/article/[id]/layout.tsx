@@ -8,7 +8,7 @@ type LayoutProps = {
 
 async function fetchArticleMeta(
   id: string
-): Promise<{ headline?: string; strapline?: string; image?: string } | null> {
+): Promise<{ headline?: string; strapline?: string; image?: string; isNews?: boolean } | null> {
   try {
     const token = cookies().get("asymmetrix_auth_token")?.value;
     const url = `https://xdil-abvj-o7rq.e2.xano.io/api:Z3F6JUiu/content/${encodeURIComponent(
@@ -28,6 +28,16 @@ async function fetchArticleMeta(
       headline: (data?.Headline as string | undefined) ?? undefined,
       strapline: (data?.Strapline as string | undefined) ?? undefined,
       image: (data?.image_url as string | undefined) ?? undefined,
+      isNews:
+        String(
+          data?.Content_Type ??
+            data?.content_type ??
+            data?.Content?.Content_type ??
+            data?.Content?.Content_Type ??
+            ""
+        )
+          .trim()
+          .toLowerCase() === "news",
     };
   } catch {
     return null;
@@ -43,9 +53,10 @@ export async function generateMetadata(
     (await parent).metadataBase ?? new URL("https://asymmetrix.info");
   const meta = await fetchArticleMeta(id);
 
-  const titleText = meta?.headline ?? "Insights & Analysis | Asymmetrix";
+  const sectionName = meta?.isNews ? "News" : "Insights & Analysis";
+  const titleText = meta?.headline ?? `${sectionName} | Asymmetrix`;
   const title = meta?.headline ? `Asymmetrix – ${meta.headline}` : titleText;
-  const description = meta?.strapline || "Insights & Analysis from Asymmetrix.";
+  const description = meta?.strapline || `${sectionName} from Asymmetrix.`;
 
   const imageUrl = meta?.image || `${base.origin}/og-image.jpg`;
   const url = new URL(`/article/${id}`, base).toString();

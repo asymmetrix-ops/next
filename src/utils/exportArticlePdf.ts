@@ -579,7 +579,7 @@ export async function openArticlePdfWindow(article: ExportableArticle) {
       </div>
 
       <div class="footer">
-        <div>Asymmetrix – Insights & Analysis</div>
+        <div>Asymmetrix – ${/^news$/i.test(ct) ? "News" : "Insights & Analysis"}</div>
         <div>${new Date().toLocaleDateString()}</div>
       </div>
       </div>
