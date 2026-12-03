@@ -87,19 +87,6 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
   return (
     <div className="cols">
       <div className="col">
-        {/* News */}
-        <div className="card">
-          <div className="ch">
-            <h3>News</h3>
-            <div className="r"><span className="s">{data.news.total} articles</span></div>
-          </div>
-          <NewsRows items={data.news.items.slice(0, 4)} loading={data.news.loading} />
-          <div className="cf">
-            <span>Showing {Math.min(4, data.news.items.length)} of {data.news.total}</span>
-            <GoLink tab="news" onGo={onGo}>View all news</GoLink>
-          </div>
-        </div>
-
         {/* What changed */}
         <div className="card">
           <div className="ch">
@@ -189,6 +176,19 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
       </div>
 
       <div className="col">
+        {/* News */}
+        <div className="card">
+          <div className="ch">
+            <h3>News</h3>
+            <div className="r"><span className="s">{data.news.total} articles</span></div>
+          </div>
+          <NewsRows items={data.news.items.slice(0, 4)} loading={data.news.loading} />
+          <div className="cf">
+            <span>Showing {Math.min(4, data.news.items.length)} of {data.news.total}</span>
+            <GoLink tab="news" onGo={onGo}>View all news</GoLink>
+          </div>
+        </div>
+
         {/* Composition */}
         <div className="card">
           <div className="ch">
