@@ -341,7 +341,7 @@
 .ls .lt>div:first-child{min-width:0;flex:1 1 420px}
 .ls .stabs{scrollbar-width:none}
 .ls .stabs::-webkit-scrollbar{display:none}
-.ls .row3{align-items:stretch}
+.ls .row3{align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:1180px){.ls .row3{grid-template-columns:1fr}}
 .ls [hidden]{display:none!important}
 .ls .card table{width:100%;border-collapse:collapse}

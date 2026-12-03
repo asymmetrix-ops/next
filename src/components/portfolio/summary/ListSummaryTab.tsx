@@ -87,6 +87,19 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
   return (
     <div className="cols">
       <div className="col">
+        {/* News */}
+        <div className="card">
+          <div className="ch">
+            <h3>News</h3>
+            <div className="r"><span className="s">{data.news.total} articles</span></div>
+          </div>
+          <NewsRows items={data.news.items.slice(0, 4)} loading={data.news.loading} />
+          <div className="cf">
+            <span>Showing {Math.min(4, data.news.items.length)} of {data.news.total}</span>
+            <GoLink tab="news" onGo={onGo}>View all news</GoLink>
+          </div>
+        </div>
+
         {/* What changed */}
         <div className="card">
           <div className="ch">
@@ -144,44 +157,6 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
           </div>
         </div>
 
-        <div className="pair2">
-          {/* News */}
-          <div className="card">
-            <div className="ch">
-              <h3>News</h3>
-              <div className="r"><span className="s">{data.news.total} articles</span></div>
-            </div>
-            <NewsRows items={data.news.items.slice(0, 4)} loading={data.news.loading} />
-            <div className="cf">
-              <span>Showing {Math.min(4, data.news.items.length)} of {data.news.total}</span>
-              <GoLink tab="news" onGo={onGo}>View all news</GoLink>
-            </div>
-          </div>
-
-          {/* Insights */}
-          <div className="card">
-            <div className="ch"><h3>Recent Insights &amp; Analysis</h3></div>
-            <InsightRows items={data.insights.items.slice(0, 2)} loading={data.insights.loading} />
-            <div className="cf">
-              <span>Showing {Math.min(2, data.insights.items.length)} of {data.insights.total}</span>
-              <GoLink tab="insights" onGo={onGo}>Browse all {data.insights.total} →</GoLink>
-            </div>
-          </div>
-        </div>
-
-        {/* Corporate events */}
-        <div className="card">
-          <div className="ch">
-            <h3>Corporate Events</h3>
-            <div className="r"><span className="s">{data.events.total} events · {data.events.windowLabel}</span></div>
-          </div>
-          <EventsTable items={data.events.items.slice(0, 3)} loading={data.events.loading} />
-          <div className="cf">
-            <span>Showing {Math.min(3, data.events.items.length)} of {data.events.total}</span>
-            <GoLink tab="events" onGo={onGo}>All list events →</GoLink>
-          </div>
-        </div>
-
         <div className="pair2 row3">
           <div className="card c3">
             <div className="ch">
@@ -196,6 +171,19 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
               <div className="r"><GoLink tab="comps" onGo={onGo}>View all →</GoLink></div>
             </div>
             <div className="sc"><CompsTable items={data.comps.items.slice(0, 6)} currencySymbol={data.comps.currencySymbol} loading={data.comps.loading} /></div>
+          </div>
+        </div>
+
+        {/* Corporate events */}
+        <div className="card">
+          <div className="ch">
+            <h3>Corporate Events</h3>
+            <div className="r"><span className="s">{data.events.total} events · {data.events.windowLabel}</span></div>
+          </div>
+          <EventsTable items={data.events.items.slice(0, 3)} loading={data.events.loading} />
+          <div className="cf">
+            <span>Showing {Math.min(3, data.events.items.length)} of {data.events.total}</span>
+            <GoLink tab="events" onGo={onGo}>All list events →</GoLink>
           </div>
         </div>
       </div>
@@ -233,6 +221,16 @@ export function ListSummaryTab({ data, entityCount, compositionLoading, onGo }: 
             </div>
           </div>
           <PartyRows parties={partyView === "inv" ? data.mostActive.investors : data.mostActive.advisors} loading={data.mostActive.loading} />
+        </div>
+
+        {/* Insights */}
+        <div className="card">
+          <div className="ch"><h3>Recent Insights &amp; Analysis</h3></div>
+          <InsightRows items={data.insights.items.slice(0, 2)} loading={data.insights.loading} />
+          <div className="cf">
+            <span>Showing {Math.min(2, data.insights.items.length)} of {data.insights.total}</span>
+            <GoLink tab="insights" onGo={onGo}>Browse all {data.insights.total} →</GoLink>
+          </div>
         </div>
       </div>
     </div>
