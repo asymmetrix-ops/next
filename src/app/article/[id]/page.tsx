@@ -1133,6 +1133,16 @@ const ArticleDetailPage = () => {
     router.push(articleIsNews ? "/news" : "/insights-analysis");
   };
 
+  // The server-side metadata can't read the article when the auth cookie is
+  // missing and falls back to "Insights & Analysis | Asymmetrix"; correct the
+  // tab title for News once the article's content type is known client-side.
+  useEffect(() => {
+    if (!articleIsNews || typeof document === "undefined") return;
+    if (/^Insights & Analysis/i.test(document.title)) {
+      document.title = "News | Asymmetrix";
+    }
+  }, [articleIsNews, article]);
+
   // Utilities to embed image attachments within the body content
   const escapeHtml = (str: string) =>
     str
