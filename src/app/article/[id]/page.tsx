@@ -1278,6 +1278,19 @@ const ArticleDetailPage = () => {
     return /(\.(png|jpe?g|gif|webp|svg))($|\?)/i.test(nameOrUrl);
   };
 
+  const isAudioDoc = (doc: {
+    mime?: string;
+    type?: string;
+    url?: string;
+    name?: string;
+  }) => {
+    if (!doc) return false;
+    if (doc.mime && doc.mime.startsWith("audio/")) return true;
+    if (doc.type && doc.type.toLowerCase().startsWith("audio")) return true;
+    const nameOrUrl = `${doc.name || ""} ${doc.url || ""}`;
+    return /\.(mp3|m4a|wav|ogg|aac|flac)($|\?)/i.test(nameOrUrl);
+  };
+
   const getRenderableAttachmentDocs = (
     docs: ArticleDetail["Related_Documents"] | undefined,
     kind: "image" | "document"
@@ -1766,6 +1779,35 @@ const ArticleDetailPage = () => {
               </p>
             ) : null}
 
+            {/* Audio player (audio attachments) */}
+            {(() => {
+              const audioDocs = (article.Related_Documents || [])
+                .filter(Boolean)
+                .filter((d) => Boolean(d.url) && isAudioDoc(d));
+              if (!audioDocs.length) return null;
+              return (
+                <div style={{ marginBottom: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+                  {audioDocs.map((doc, index) => (
+                    <div key={`${doc.url}-${index}`}>
+                      {audioDocs.length > 1 && doc.name ? (
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t-muted)", marginBottom: 6 }}>
+                          {doc.name}
+                        </div>
+                      ) : null}
+                      <audio
+                        controls
+                        preload="metadata"
+                        src={doc.url}
+                        style={{ width: "100%" }}
+                      >
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {/* Summary (collapsible) */}
             {(() => {
               // Summary stored as HTML; render like body (preserve markup)
@@ -1928,7 +1970,10 @@ const ArticleDetailPage = () => {
               const documentAttachments = getRenderableAttachmentDocs(
                 article.Related_Documents,
                 "document"
-              ).filter((d) => !embeddedPdfUrl || d.url !== embeddedPdfUrl);
+              ).filter(
+                (d) =>
+                  !isAudioDoc(d) && (!embeddedPdfUrl || d.url !== embeddedPdfUrl)
+              );
               if (!documentAttachments.length) return null;
               return (
                 <div style={styles.section}>
