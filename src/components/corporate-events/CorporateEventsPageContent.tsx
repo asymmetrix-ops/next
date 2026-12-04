@@ -32,6 +32,7 @@ import {
 import type { CorporateEventListItem } from "@/app/corporate-events/actions";
 import type { CorporateEventsSearchFilters } from "@/lib/corporateEventsFilterPayload";
 import { usePlatformCurrency } from "@/components/providers/PlatformCurrencyProvider";
+import { CorporateEventsSavedFilters } from "@/components/corporate-events/CorporateEventsSavedFilters";
 import type { ListExportRequest } from "@/lib/listExport/types";
 
 const useCorporateEventsAPI = (
@@ -339,6 +340,18 @@ export function CorporateEventsPageContent({
         }
         columnsActive={showColumnsModal}
         columnsCount={columnsCount}
+      />
+      <CorporateEventsSavedFilters
+        scope={`corporate-events${
+          investorId ? `:investor-${investorId}` : advisorId ? `:advisor-${advisorId}` : ":admin"
+        }`}
+        filters={currentFilters}
+        baseline={createDefaultCorporateEventFilters()}
+        total={pagination.itemsTotal}
+        onApply={(f) => {
+          const next = { ...createDefaultCorporateEventFilters(), ...f } as Filters;
+          void fetchCorporateEvents(1, next, next);
+        }}
       />
       <CorporateEventsSearchSection
         events={events}

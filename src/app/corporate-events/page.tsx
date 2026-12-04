@@ -1,5 +1,6 @@
 "use client";
 
+import { CorporateEventsSavedFilters } from "@/components/corporate-events/CorporateEventsSavedFilters";
 import { trackListQuery } from "@/lib/listTracking";
 import React, {
   useState,
@@ -340,6 +341,16 @@ function CorporateEventsPageInner() {
         exporting={exporting}
         columnsActive={showColumnsModal}
         columnsCount={columnsCount}
+      />
+      <CorporateEventsSavedFilters
+        scope="corporate-events"
+        filters={currentFilters}
+        baseline={createDefaultCorporateEventFilters()}
+        total={pagination.itemsTotal}
+        onApply={(f) => {
+          const next = { ...createDefaultCorporateEventFilters(), ...f } as Filters;
+          void fetchCorporateEvents(1, next, next);
+        }}
       />
       <CorporateEventsSearchSection
         events={events}

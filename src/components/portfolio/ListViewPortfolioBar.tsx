@@ -46,6 +46,8 @@ type Props = {
   scope?: string;
   /** Offer "Keep this list updated" (defaults to company lists). Off when the filters cannot be replayed by the server. */
   canKeepSynced?: boolean;
+  /** Show "Add N results to My Portfolio" (off for entities that cannot be followed, e.g. corporate events). */
+  allowAddToList?: boolean;
 };
 
 const SCOPE_KEY = "__scope";
@@ -77,6 +79,7 @@ export function ListViewPortfolioBar({
   onSelectAll,
   scope,
   canKeepSynced,
+  allowAddToList = true,
 }: Props) {
   const { user } = useAuth();
   const canSelectAll = Boolean(onSelectAll) && isAdminUser(user) && resultCount > 0;
@@ -466,7 +469,7 @@ export function ListViewPortfolioBar({
   return (
     <>
       {slot ? createPortal(menu, slot) : null}
-      {(!slot || hasFilters || canSelectAll) && (
+      {(!slot || (allowAddToList && (hasFilters || canSelectAll))) && (
         <div className="flex flex-wrap items-center gap-2 px-4 py-2">
           {!slot && menu}
           {canSelectAll && (
@@ -510,7 +513,7 @@ export function ListViewPortfolioBar({
               </button>
             </span>
           )}
-          {hasFilters && (
+          {hasFilters && allowAddToList && (
             <button
               type="button"
               className={BUTTON}
@@ -565,6 +568,7 @@ export function ListViewPortfolioBar({
         </div>
       )}
 
+      {allowAddToList && (
       <BulkAddToPortfolioModal
         isOpen={addOpen}
         onClose={() => setAddOpen(false)}
@@ -577,6 +581,7 @@ export function ListViewPortfolioBar({
         }}
         canKeepSynced={canKeepSynced ?? entityType === "company"}
       />
+      )}
     </>
   );
 }

@@ -23,6 +23,7 @@ import {
   type CorporateEventListItem,
 } from "@/app/corporate-events/actions";
 import type { FilterBarState } from "@/components/companies/CompaniesFilterBar";
+import { CorporateEventsSavedFilters } from "@/components/corporate-events/CorporateEventsSavedFilters";
 import type { ListExportRequest } from "@/lib/listExport/types";
 
 export type ScopedCorporateEventsPanelProps = {
@@ -331,6 +332,25 @@ export function ScopedCorporateEventsPanel({
           scopedPrimarySectorIds={scopedPrimarySectorIds}
           scopedSecondarySectorIds={scopedSecondarySectorIds}
           matchCountOverride={pagination.itemsTotal}
+        />
+        <CorporateEventsSavedFilters
+          scope={`corporate-events:${
+            primarySectorId != null
+              ? `sector-${primarySectorId}`
+              : secondarySectorId != null
+                ? `sub-sector-${secondarySectorId}`
+                : "scoped"
+          }`}
+          filters={currentFilters}
+          baseline={buildScopedFilters()}
+          total={pagination.itemsTotal}
+          onApply={(f) => {
+            void fetchCorporateEvents(
+              1,
+              { ...buildScopedFilters(), ...f } as Filters,
+              { ...buildScopedCountsFilters(), ...f } as Filters
+            );
+          }}
         />
         <CorporateEventsSearchSection
           events={events}
