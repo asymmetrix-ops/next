@@ -9,7 +9,7 @@ import { openCalendlyPopup } from "@/lib/calendlyWidget";
 const LANDING_HOME = "";
 
 const EVENTS_LONDON_2026_URL =
-  "https://events.asymmetrixintelligence.com/london-2026";
+  "https://events.asymmetrixintelligence.com/";
 
 const NAV_LINK_CLASS =
   "landing-text-secondary block py-3 text-md transition-colors first:pt-7 hover:text-text-alternative lg:px-4 lg:py-2 lg:text-base first:lg:pt-2";
