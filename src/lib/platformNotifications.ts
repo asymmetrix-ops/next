@@ -12,6 +12,8 @@ export type PlatformNotification = {
   type: string;
   createdAt: number | null;
   href?: string;
+  /** Lists that generated this notification (more than one → let the user pick). */
+  lists: { id: number; name: string }[];
 };
 
 export type NotificationsPage = {
@@ -76,6 +78,32 @@ function hrefOf(r: Raw): string | undefined {
   return base.endsWith("=") ? `${base}${id}` : `${base}/${id}`;
 }
 
+function listsOf(r: Raw): { id: number; name: string }[] {
+  const out = new Map<number, string>();
+  const add = (id: unknown, name: unknown) => {
+    const n = Number(id);
+    if (Number.isFinite(n) && n > 0 && !out.has(n)) out.set(n, str(name) || `List #${n}`);
+  };
+  add(r.list_id, r.list_name);
+  for (const key of ["lists", "list_ids", "user_lists"]) {
+    const v = r[key];
+    if (!Array.isArray(v)) continue;
+    for (const x of v) {
+      if (x && typeof x === "object") add((x as Raw).id ?? (x as Raw).list_id, (x as Raw).name ?? (x as Raw).list_name);
+      else add(x, "");
+    }
+  }
+  const t = (str(r.entity_type) || str(r.target_type)).toLowerCase();
+  if (t === "user_list" || t === "list") add(r.entity_id ?? r.target_id, r.list_name);
+  return Array.from(out, ([id, name]) => ({ id, name }));
+}
+
+function readFlag(r: Raw): boolean {
+  const v = r.is_read ?? r.isRead ?? r.read;
+  if (v === true || v === 1 || v === "true" || v === "1") return true;
+  return !v && !!r.read_at;
+}
+
 function toNotification(raw: unknown): PlatformNotification | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Raw;
@@ -86,12 +114,13 @@ function toNotification(raw: unknown): PlatformNotification | null {
   const createdAt = typeof created === "number" ? created : created ? Date.parse(String(created)) : NaN;
   return {
     id,
-    isRead: r.is_read === true,
+    isRead: readFlag(r),
     title: str(r.message) || str(r.title) || str(r.headline) || str(r.text) || eventTypeLabel(type),
     body: str(r.body) || str(r.description) || str(r.detail),
     type,
     createdAt: Number.isFinite(createdAt) ? createdAt : null,
     href: hrefOf(r),
+    lists: listsOf(r),
   };
 }
 
@@ -135,7 +164,10 @@ export async function fetchNotifications(
   const rows = Array.isArray(page.items) ? (page.items as unknown[]) : [];
   const next = Number(page.nextPage);
   return {
-    items: rows.map(toNotification).filter((x): x is PlatformNotification => x !== null),
+    // Defensive: if the API ignores `is_read=false`, the Unread tab must still hide read rows.
+    items: rows
+      .map(toNotification)
+      .filter((x): x is PlatformNotification => x !== null && !(opts.unreadOnly && x.isRead)),
     total: Number(page.itemsTotal) || rows.length,
     nextPage: Number.isFinite(next) && next > 0 ? next : null,
     unreadCount: Number(res.unread_count) || 0,

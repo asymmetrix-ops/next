@@ -30,6 +30,7 @@ export function NotificationBell() {
   const [nextPage, setNextPage] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [pick, setPick] = useState<PlatformNotification | null>(null);
   const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
 
   // ── unread counter: poll + refresh on focus ──
@@ -102,10 +103,15 @@ export function NotificationBell() {
       setUnread((c) => Math.max(0, c - 1));
       markNotificationRead(n.id).catch(refreshCount);
     }
-    if (n.href) {
+    if (n.lists.length > 1) {
+      setPick(n);
+      return;
+    }
+    const href = n.lists.length === 1 ? `/my-portfolio?list=${n.lists[0].id}` : n.href;
+    if (href) {
       setOpen(false);
-      if (/^https?:\/\//i.test(n.href)) window.location.href = n.href;
-      else router.push(n.href);
+      if (/^https?:\/\//i.test(href)) window.location.href = href;
+      else router.push(href);
     }
   };
 
@@ -113,6 +119,12 @@ export function NotificationBell() {
     setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
     setUnread(0);
     markAllNotificationsRead().catch(refreshCount);
+  };
+
+  const openList = (id: number) => {
+    setPick(null);
+    setOpen(false);
+    router.push(`/my-portfolio?list=${id}`);
   };
 
   const visible = items;
@@ -175,6 +187,26 @@ export function NotificationBell() {
                 </button>
               ))}
             </div>
+            {pick && (
+              <div className="border-b border-gray-100 bg-blue-50/50 px-4 py-3">
+                <p className="text-xs font-semibold text-gray-700">This update appears in several lists. Open:</p>
+                <div className="mt-2 flex flex-col gap-1">
+                  {pick.lists.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => openList(l.id)}
+                      className="rounded-md border border-gray-200 bg-white px-3 py-1.5 text-left text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                    >
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setPick(null)} className="mt-2 text-[11px] text-gray-500 hover:underline">
+                  Cancel
+                </button>
+              </div>
+            )}
             <div className="min-h-[96px] flex-1 overflow-y-auto">
               {visible.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-gray-500">
