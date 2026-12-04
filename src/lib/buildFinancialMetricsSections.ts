@@ -1,4 +1,3 @@
-import { cardMetricLabel } from "@/lib/financialMetricCards";
 import { extractCurrencyField, resolveDisplay } from "@/lib/currencyField";
 import { FINANCIAL_METRICS_FIELDS } from "@/lib/financialFieldMaps";
 import { formatMetricMillionsPlain } from "@/lib/formatMetricMillions";
@@ -94,6 +93,14 @@ export type FinancialMetricsCardData = {
   subscription: FinancialMetricSection;
   other: FinancialMetricSection;
 };
+
+// A section has data when at least one row has a value
+export function financialSectionHasData(section: FinancialMetricSection): boolean {
+  return section.rows.some((row) => {
+    const value = row.value.trim();
+    return value !== "" && value !== "-";
+  });
+}
 
 type SourceResolver = (
   label?: string | null,
@@ -261,32 +268,32 @@ export function buildFinancialMetricsSections({
 
   const mainRows: FinancialMetricRow[] = [
     row(
-      `${cardMetricLabel("revenue_m")}:`,
+      "Revenue (m):",
       revenueCell.value,
       src(fm?.Revenue_source_label, fm?.Rev_source)
     ),
     row(
-      `${cardMetricLabel("ebitda_m")}:`,
+      "EBITDA (m):",
       ebitdaCell.value,
       src(fm?.EBITDA_source_label, fm?.EBITDA_source)
     ),
     row(
-      `${cardMetricLabel("enterprise_value_m")}:`,
+      "Enterprise Value (m):",
       evCell.value,
       src(fm?.EV_source_label, fm?.EV_source)
     ),
     row(
-      `${cardMetricLabel("revenue_multiple")}:`,
+      "Revenue multiple:",
       formatMultiple(fm?.Revenue_multiple),
       src(fm?.Revenue_multiple_source_label, fm?.Rev_x_source)
     ),
     row(
-      `${cardMetricLabel("revenue_growth")}:`,
+      "Revenue Growth:",
       formatPercent(fm?.Rev_Growth_PC),
       src(fm?.Rev_growth_source_label, fm?.Rev_Growth_source)
     ),
     row(
-      `${cardMetricLabel("ebitda_margin")}:`,
+      "EBITDA margin:",
       (() => {
         const margin = getNumeric(fm?.EBITDA_margin);
         if (margin != null) return formatPercent(margin);
@@ -300,7 +307,7 @@ export function buildFinancialMetricsSections({
       src(fm?.EBITDA_margin_source_label, fm?.EBITDA_margin_source)
     ),
     row(
-      `${cardMetricLabel("rule_of_40")}:`,
+      "Rule of 40:",
       (() => {
         const n = getNumeric(fm?.Rule_of_40);
         return n !== undefined
@@ -313,7 +320,7 @@ export function buildFinancialMetricsSections({
 
   const subscriptionRows: FinancialMetricRow[] = [
     row(
-      `${cardMetricLabel("subscription_revenue_pc")}:`,
+      "Subscription revenue %:",
       formatPercent(fm?.Subscription_revenue_pc),
       src(
         fm?.Subscription_revenue_source_label,
@@ -321,7 +328,7 @@ export function buildFinancialMetricsSections({
       )
     ),
     row(
-      `${cardMetricLabel("subscription_revenue_m")}:`,
+      "Subscription revenue (m):",
       subscriptionRevenueCell.value,
       src(
         fm?.Subscription_revenue_source_label,
@@ -329,47 +336,47 @@ export function buildFinancialMetricsSections({
       )
     ),
     row(
-      `${cardMetricLabel("arr_m")}:`,
+      "ARR (m):",
       arrCell.value,
       src(fm?.ARR_source_label, fm?.ARR_source)
     ),
     row(
-      `${cardMetricLabel("churn")}:`,
+      "Churn:",
       formatPercent(fm?.Churn_pc),
       src(fm?.Churn_source_label, fm?.Churn_Source)
     ),
     row(
-      `${cardMetricLabel("grr")}:`,
+      "GRR:",
       formatPercent(fm?.GRR_pc),
       src(fm?.GRR_source_label, fm?.GRR_source)
     ),
     row(
-      `${cardMetricLabel("upsell")}:`,
+      "Upsell:",
       formatPercent(fm?.Upsell_pc),
       src(fm?.Upsell_source_label, fm?.Upsell_source)
     ),
     row(
-      `${cardMetricLabel("cross_sell")}:`,
+      "Cross-sell:",
       formatPercent(fm?.Cross_sell_pc),
       src(fm?.Cross_sell_source_label, fm?.Cross_sell_source)
     ),
     row(
-      `${cardMetricLabel("price_increase")}:`,
+      "Price increase:",
       formatPercent(fm?.Price_increase_pc),
       src(fm?.Price_increase_source_label, fm?.Price_increase_source)
     ),
     row(
-      `${cardMetricLabel("revenue_expansion")}:`,
+      "Revenue expansion:",
       formatPercent(fm?.Rev_expansion_pc),
       src(fm?.Rev_expansion_source_label, fm?.Rev_expansion_source)
     ),
     row(
-      `${cardMetricLabel("nrr")}:`,
+      "NRR:",
       formatPercent(fm?.NRR),
       src(fm?.NRR_source_label, fm?.NRR_source)
     ),
     row(
-      `${cardMetricLabel("new_clients_revenue_growth")}:`,
+      "New clients revenue growth:",
       formatPercent(fm?.New_client_growth_pc),
       src(fm?.New_client_growth_source_label, fm?.New_Client_Growth_Source)
     ),
@@ -377,29 +384,29 @@ export function buildFinancialMetricsSections({
 
   const otherRows: FinancialMetricRow[] = [
     row(
-      `${cardMetricLabel("ebit_m")}:`,
+      "EBIT (m):",
       ebitCell.value,
       src(fm?.EBIT_source_label, fm?.EBIT_source)
     ),
     row(
-      `${cardMetricLabel("number_of_clients")}:`,
+      "Number of clients:",
       typeof fm?.No_of_Clients === "number"
         ? fm.No_of_Clients.toLocaleString()
         : "-",
       src(fm?.No_of_Clients_source_label, fm?.No_Clients_source)
     ),
     row(
-      `${cardMetricLabel("revenue_per_client")}:`,
+      "Revenue per client:",
       revPerClientCell.value,
       src(fm?.Rev_per_client_source_label, fm?.Rev_per_client_source)
     ),
     row(
-      `${cardMetricLabel("number_of_employees")}:`,
+      "Number of employees:",
       formatWholeNumber(fm?.No_Employees),
       src(fm?.No_Employees_source_label, fm?.No_Employees_source)
     ),
     row(
-      `${cardMetricLabel("revenue_per_employee")}:`,
+      "Revenue per employee:",
       revPerEmployeeCell.value,
       src(fm?.Revenue_per_employee_source_label, fm?.Rev_per_employee_source)
     ),

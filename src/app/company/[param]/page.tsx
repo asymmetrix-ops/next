@@ -23,6 +23,7 @@ import {
 import { CorporateEventsProfilePanel } from "@/components/corporate-events/CorporateEventsProfilePanel";
 import {
   SubsidiariesProfilePanel,
+  SUBSIDIARIES_PREVIEW_COUNT,
   parseLinkedInGrowthPctValue,
 } from "@/components/subsidiaries/SubsidiariesProfilePanel";
 import { fetchCompanyTableDataByIds } from "@/lib/companyTableData";
@@ -43,7 +44,8 @@ import type { CompanyHoldingPeriodResponse } from "@/lib/holdingPeriod";
 import { ManagementCard } from "@/components/redesign/ManagementCard";
 import { HeadcountCard } from "@/components/redesign/HeadcountCard";
 import { OverviewCard } from "@/components/redesign/OverviewCard";
-import { ProductTypeRevenueCard, DataCollectionCard } from "@/components/redesign/ProductAttributesCard";
+import { ProductDetailsCard, ProductDetailsPanel } from "@/components/redesign/ProductAttributesCard";
+import { OverviewDescription } from "@/components/redesign/OverviewDescription";
 import { InsightsCard } from "@/components/redesign/InsightsCard";
 import CompanyNewsTab from "@/components/company/CompanyNewsTab";
 import CompanyNewsSummaryCard from "@/components/company/CompanyNewsSummaryCard";
@@ -58,7 +60,6 @@ import {
   fetchCompanyInsights,
   type CompanyInsights,
 } from "@/lib/companyInsights";
-import { DescriptionCard } from "@/components/redesign/DescriptionCard";
 import {
   ProductUsersListCard,
   type ProductUsersSection,
@@ -78,7 +79,7 @@ import {
   FinMetricsPrimaryCard,
   FinMetricsSecondaryCard,
 } from "@/components/redesign/FinMetricsIncomeCard";
-import { buildFinancialMetricsSections } from "@/lib/buildFinancialMetricsSections";
+import { buildFinancialMetricsSections, financialSectionHasData } from "@/lib/buildFinancialMetricsSections";
 import { useCurrencyMode } from "@/hooks/useCurrencyMode";
 import { resolveFxToggleConfig } from "@/lib/financialsCurrencyToggle";
 import { usePlatformCurrency } from "@/components/providers/PlatformCurrencyProvider";
@@ -106,7 +107,16 @@ import {
   normalizeLinkedInProfileUrl,
 } from "@/lib/linkedinUrl";
 import { individualService } from "@/lib/individualService";
-import { AIRiskCard } from "@/components/redesign/AIRiskCard";
+import { DataTypeDefensibilityCard } from "@/components/redesign/DataTypeDefensibilityCard";
+import {
+  parseCompanyDataType,
+  type DataTypeCard,
+} from "@/lib/companyDataType";
+import { PeersTargetsCard } from "@/components/redesign/PeersTargetsCard";
+import {
+  fetchCompanyPeersAndTargets,
+  type PeersAndTargetsResponse,
+} from "@/lib/companyPeersAndTargets";
 import { CapitalRadarSection } from "@/components/capital-radar/CapitalRadarSection";
 import {
   fetchCompanyAiRisksV2,
@@ -609,6 +619,8 @@ interface CompanyResponse {
   /** Headcount history at API root (get_company_profile) */
   employees_deduped?: EmployeeCount[];
   product_and_users?: ProductAndUsersEntry[];
+  /** Approved data-type category from Get_new_company (`null` when unset). */
+  data_type?: DataTypeCard;
   Managmant_Roles_current?: ManagementRoleRecord[];
   Managmant_Roles_past?: ManagementRoleRecord[];
   have_subsidiaries_companies?: {
@@ -1278,6 +1290,7 @@ const CompanyDetail = () => {
   // Company-level "Hide financials on platform" switch (set in the CMS)
   const [hideFinancials, setHideFinancials] = useState(false);
   const [aiRiskData, setAiRiskData] = useState<CompanyAiRiskData | null>(null);
+  const [companyDataType, setCompanyDataType] = useState<DataTypeCard>(null);
   const [productServicesData, setProductServicesData] = useState<ProductUsersSection[] | null>(null);
   const [usersUseCasesData, setUsersUseCasesData] = useState<ProductUsersSection[] | null>(null);
   // New investors from company_investors API endpoint
@@ -1292,6 +1305,25 @@ const CompanyDetail = () => {
   const [activeProfileTab, setActiveProfileTab] = useState<
     "Summary" | "News" | "Insights & Analysis" | "Financials" | "Financial Intelligence"
   >("Financials");
+  const [peersAndTargets, setPeersAndTargets] =
+    useState<PeersAndTargetsResponse | null>(null);
+  const peersCompanyId = company?.id ?? null;
+  useEffect(() => {
+    if (!peersCompanyId) {
+      setPeersAndTargets(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    setPeersAndTargets(null);
+    fetchCompanyPeersAndTargets(peersCompanyId, ctrl.signal)
+      .then((data) => {
+        if (!ctrl.signal.aborted) setPeersAndTargets(data);
+      })
+      .catch(() => {
+        /* card simply stays hidden */
+      });
+    return () => ctrl.abort();
+  }, [peersCompanyId]);
   const [companyInsights, setCompanyInsights] = useState<CompanyInsights>(EMPTY_COMPANY_INSIGHTS);
   const [companyInsightsLoading, setCompanyInsightsLoading] = useState(true);
   const [summaryInsightsPage, setSummaryInsightsPage] = useState(1);
@@ -1860,7 +1892,7 @@ const CompanyDetail = () => {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
-      const endpoint = `https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au/company_investors`;
+      const endpoint = `https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au:develop/company_investors`;
 
       // GET with query param (required by backend)
       const params = new URLSearchParams();
@@ -1929,6 +1961,7 @@ const CompanyDetail = () => {
     const fetchCompanyData = async () => {
       setLoading(true);
       setError(null);
+      setCompanyDataType(null);
 
       try {
         let data: CompanyResponse;
@@ -2105,6 +2138,12 @@ const CompanyDetail = () => {
           (data as unknown as { hide_financials?: boolean }).hide_financials === true
         );
         setCompany(enrichedCompany);
+        setCompanyDataType(
+          parseCompanyDataType(
+            (data as { data_type?: unknown }).data_type ??
+              (data.Company as { data_type?: unknown } | undefined)?.data_type
+          )
+        );
 
         const token = localStorage.getItem("asymmetrix_auth_token");
         const initialSubs =
@@ -2226,6 +2265,11 @@ const CompanyDetail = () => {
       ...(tab === "Insights & Analysis" ? { count: insightsTabTotal } : {}),
     }));
   }, [showFinancialsTab, hideFinancials, financialMetricsCardRows, showNews, newsSummary, showInsightsTab, insightsTabTotal]);
+
+  const openProfileTab = useCallback((tab: "Financials" | "Financial Intelligence") => {
+    setActiveProfileTab(tab);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
     if (
@@ -2715,6 +2759,14 @@ const CompanyDetail = () => {
     getNumeric,
     periodDisplay: financialMetricsPeriodDisplay || undefined,
   });
+  // Financial cards show only when a tab has data
+  const showPrimaryFinCard =
+    !hideFinancials &&
+    (financialSectionHasData(finMetricsData.primary) || hasIncomeStatementData);
+  const showSecondaryFinCard =
+    !hideFinancials &&
+    (financialSectionHasData(finMetricsData.subscription) ||
+      financialSectionHasData(finMetricsData.other));
 
   // Determine if there are subsidiaries to display
   const hasSubsidiaries = Boolean(
@@ -2722,6 +2774,13 @@ const CompanyDetail = () => {
       company.have_subsidiaries_companies?.Subsidiaries_companies &&
       company.have_subsidiaries_companies.Subsidiaries_companies.length > 0
   );
+  // Rough card height for the layout: header, up to 3 rows, footer when there are more
+  const subsidiariesCount =
+    company.have_subsidiaries_companies?.Subsidiaries_companies?.length ?? 0;
+  const subsidiariesCardWeight =
+    95 +
+    45 * Math.min(subsidiariesCount, SUBSIDIARIES_PREVIEW_COUNT) +
+    (subsidiariesCount > SUBSIDIARIES_PREVIEW_COUNT ? 55 : 0);
 
   // Parent Company is shown when we have parent data and first parent is NOT Financial Services (74)
   const haveParentCompany = Boolean(
@@ -3361,6 +3420,8 @@ const CompanyDetail = () => {
     showProductType ||
     showRevenueModel ||
     showDataCollection;
+  const companyDescription = (company.description ?? "").trim();
+  const hasCompanyDescription = !isEmptyDisplayValue(companyDescription);
 
   const responsiveCss = `
     .company-detail-page { overflow-x: hidden; min-width: 0; }
@@ -3383,52 +3444,48 @@ const CompanyDetail = () => {
       align-items: start;
     }
     .responsiveGrid > * { min-width: 0; min-height: 0; align-self: start; }
+    /* Two independent columns: Overview tops the main column (cols 1–2), the rail (col 3) is one stack from the top.
+       Extra rail height goes to row 2, so the Overview row never stretches. */
+    .responsiveGrid { grid-template-rows: auto 1fr; }
     .company-grid-overview {
-      grid-column: 1;
-      grid-row-start: 1;
-      min-height: 0;
-      align-self: stretch;
-      display: flex;
-      flex-direction: column;
-    }
-    .company-grid-description {
-      grid-column: 2;
-      grid-row-start: 1;
-      min-height: 0;
-      align-self: stretch;
-    }
-    .company-grid-finance-primary {
-      grid-column: 3;
-      grid-row-start: 1;
-      min-width: 0;
+      grid-column: 1 / span 2;
+      grid-row: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      align-self: stretch;
     }
-    /* Fixed zones below row 1: main column (cols 1–2) + right rail (col 3), each a stacked column in set order. */
-    /* Fixed zones: any leftover gap sits at the bottom-left (main column shorter than the rail). */
-    .company-zone-main { grid-column: 1 / span 2; grid-row-start: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
-    /* Rail keeps natural card heights (no stretched chart cards); any leftover space stays bottom-right. */
-    .company-zone-rail { grid-column: 3; grid-row-start: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
-    .company-zone-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-    /* Aligned mode: two explicit rows so the lower tier starts level in both zones. */
-    .company-zone-top-left { grid-column: 1 / span 2; grid-row-start: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: stretch; }
-    .company-zone-top-right { grid-column: 3; grid-row-start: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: stretch; }
-    /* The shorter top block grows so Insights and Financial Metrics end on the same line. */
-    .company-zone-top-left > :last-child,
-    .company-zone-top-right > :last-child { flex: 1 1 auto; }
-    .company-zone-low-left { grid-column: 1 / span 2; grid-row-start: 3; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
-    .company-zone-low-right { grid-column: 3; grid-row-start: 3; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
-    .company-zone-low-left:empty, .company-zone-low-right:empty { display: none; }
-    .company-zone-pair-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
-    .company-zone-pair:empty { display: none; }
-    /* Product block: [Product type | Core products] over [Data collection | Management]; each row stretches to equal height. */
-    .company-grid-product-zone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 12px; align-items: stretch; min-width: 0; }
-    .product-zone-cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .company-col-main { grid-column: 1 / span 2; grid-row: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
+    .company-col-main:empty { display: none; }
+    .company-col-rail { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
+    /* Nothing for the rail: the main column runs the full width */
+    .responsiveGrid:not(:has(> .company-col-rail)) > .company-grid-overview,
+    .responsiveGrid:not(:has(> .company-col-rail)) > .company-col-main { grid-column: 1 / -1; }
+    /* I&A and News side by side; News stays 1/3 of the page */
+    .company-insights-news-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; }
+    .responsiveGrid:not(:has(> .company-col-rail)) .company-insights-news-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .company-insights-news-row--single { grid-template-columns: minmax(0, 1fr) !important; }
+    /* Rail cards that moved into the main column: one fills the width, two sit side by side */
+    .company-col-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .company-col-pair--single { grid-template-columns: minmax(0, 1fr); }
+    .company-col-pair-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    /* Overview card: fields beside the description (or over two columns), stacked when the card is narrow */
+    .overview-card-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .overview-card-aside { border-left: 1px solid ${T.hair}; min-width: 0; }
+    .overview-fields-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+    @container (max-width: 640px) {
+      .overview-card-split, .overview-fields-split { grid-template-columns: minmax(0, 1fr); }
+      .overview-card-aside { border-left: none; border-top: 1px solid ${T.hair}; }
+    }
+    /* Core Products card: product details on the left, lists on the right */
+    .product-users-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .product-users-aside { border-right: 1px solid ${T.hair}; min-width: 0; }
+    @container (max-width: 560px) {
+      .product-users-split { grid-template-columns: minmax(0, 1fr); }
+      .product-users-aside { border-right: none; border-bottom: 1px solid ${T.hair}; }
+    }
+    .company-grid-finance-primary,
     .company-grid-finance-secondary,
     .company-grid-insights,
-    .company-grid-product-mix,
     .company-grid-product-users,
     .company-grid-ai-risk,
     .company-grid-headcount,
@@ -3680,30 +3737,24 @@ const CompanyDetail = () => {
       }
       .responsiveGrid { grid-template-columns: 1fr !important; grid-auto-rows: auto !important; row-gap: 12px !important; max-width: 100% !important; }
       .responsiveGrid > * { grid-row: auto !important; grid-column: 1 / -1 !important; order: 0 !important; }
+      .responsiveGrid { grid-template-rows: none !important; }
       .company-grid-overview,
-      .company-grid-description,
       .company-grid-finance-primary,
       .company-grid-finance-secondary,
       .company-grid-insights,
-      .company-grid-product-mix,
       .company-grid-product-users,
       .company-grid-ai-risk,
       .company-grid-corporate-events,
       .company-grid-subsidiaries,
       .company-grid-headcount,
       .company-grid-management,
-      .company-zone-main,
-      .company-zone-rail,
-      .company-zone-top-left,
-      .company-zone-top-right,
-      .company-zone-low-left,
-      .company-zone-low-right,
-      .company-grid-product-zone {
+      .company-col-main,
+      .company-col-rail {
         grid-column: 1 / -1 !important;
         grid-row: auto !important;
         align-self: stretch !important;
       }
-      .company-grid-product-zone { grid-template-columns: 1fr !important; }
+      .company-col-pair { grid-template-columns: 1fr !important; }
       .desktop-financial-metrics { display: none !important; }
       .mobile-financial-metrics { display: block !important; }
       .desktop-linkedin-section { display: none !important; }
@@ -3712,7 +3763,6 @@ const CompanyDetail = () => {
       .overview-card .info-value { font-size: 13px !important; line-height: 1.35 !important; display: block !important; margin-left: 0 !important; word-break: break-word !important; overflow-wrap: break-word !important; }
       .overview-card { padding: 14px 8px !important; }
       .overview-grid { grid-template-columns: 1fr !important; }
-      .company-zone-pair { grid-template-columns: 1fr !important; }
       .product-mix-users-row { grid-template-columns: 1fr !important; gap: 12px !important; }
     }
   `;
@@ -3725,6 +3775,7 @@ const CompanyDetail = () => {
       style={styles.container}
     >
       <EntityProfileHeader
+        sticky
         logo={
           <EntityLogoTile
             logos={[
@@ -3833,10 +3884,14 @@ const CompanyDetail = () => {
               companyName={company.name?.trim() || "Company"}
               incomeStatementRows={normalizedIncomeStatements}
               incomeStatementHistoryRows={normalizedIncomeStatementHistory}
+              hideEmptyCards
             />
           ) : activeProfileTab === "Financial Intelligence" ? (
             <FinancialIntelligenceWorkspace
               initialCompanyId={company?.id ?? null}
+              initialPeerCompanyIds={
+                peersAndTargets?.peers?.benchmark_company_ids ?? undefined
+              }
               embedded
             />
           ) : (
@@ -3844,7 +3899,7 @@ const CompanyDetail = () => {
           {/* Desktop grid */}
           <div ref={profileGridRef} style={styles.responsiveGrid} className="responsiveGrid">
 
-            {/* ── Overview card (grid row 1, col 1) ── */}
+            {/* ── Overview card with the description inside (top of the main column) ── */}
             <div
               style={{
                 minWidth: 0,
@@ -3856,7 +3911,17 @@ const CompanyDetail = () => {
               className="overview-card company-grid-overview"
             >
               <OverviewCard
-                fillGridCell
+                aside={
+                  hasCompanyDescription ? (
+                    <OverviewDescription
+                      text={companyDescription}
+                      expanded={isDescriptionExpanded}
+                      onToggleExpand={() => setIsDescriptionExpanded((e) => !e)}
+                      contentRef={descriptionRef}
+                    />
+                  ) : undefined
+                }
+                splitFields={!hasCompanyDescription}
                 transactionStatus={transactionStatusDisplayLabel}
                 primarySectors={augmentedPrimarySectors
                   .filter((s) => s?.sector_name)
@@ -4274,45 +4339,9 @@ const CompanyDetail = () => {
               </div>{/* end legacy hidden content */}
             </div>{/* end overview card wrapper */}
 
-            {/* ── Description card (grid row 1, col 2) ──
-                Collapsed: the card is absolutely positioned inside a stretched cell, so it
-                adds no height of its own — row 1 height comes from Overview / Financials. */}
-            <div
-              style={{
-                minWidth: 0,
-                minHeight: 0,
-                width: "100%",
-                position: "relative",
-                alignSelf: isDescriptionExpanded ? "start" : "stretch",
-                overflow: isDescriptionExpanded ? "visible" : "hidden",
-              }}
-              className="overview-description company-grid-description"
-            >
-              <div
-                style={
-                  isDescriptionExpanded
-                    ? { display: "flex", flexDirection: "column" }
-                    : {
-                        position: "absolute",
-                        inset: 0,
-                        display: "flex",
-                        flexDirection: "column",
-                      }
-                }
-              >
-                <DescriptionCard
-                  text={company.description ?? ""}
-                  expanded={isDescriptionExpanded}
-                  onToggleExpand={() => setIsDescriptionExpanded((e) => !e)}
-                  contentRef={descriptionRef}
-                  fillGridCell={!isDescriptionExpanded}
-                />
-              </div>
-            </div>
-
-            {/* Mobile Financial Metrics — shown only below 768px, placed here so it
-                reads in the same left-to-right/top-to-bottom order as the desktop
-                right rail (Overview, Description, Financials) once columns collapse */}
+            {/* Mobile Financial Metrics — shown only below 768px, placed here so the
+                financial cards follow the Overview once the columns collapse */}
+            {(showPrimaryFinCard || showSecondaryFinCard) && (
             <div
               id="profile-financials-mobile"
               ref={profileFinancialsMobileRef}
@@ -4321,6 +4350,7 @@ const CompanyDetail = () => {
             >
               <FinMetricsIncomeCard
                 fillGridCell={false}
+                hideEmptyTabs
                 data={finMetricsData}
                 hasIncomeStatement={hasIncomeStatementData}
                 incomeStatementRows={normalizedIncomeStatements}
@@ -4330,37 +4360,18 @@ const CompanyDetail = () => {
                 onCurrencyModeChange={setFinMetricsCurrencyMode}
               />
             </div>
+            )}
 
-            {/* ══ Col 3 row 1: Primary financial metrics (aligned with Overview + Description) ══ */}
-            <div
-              id="profile-financials"
-              className="company-grid-finance-primary desktop-financial-metrics v3-right-rail"
-              style={{
-                minWidth: 0,
-                minHeight: 0,
-                display: "flex",
-                flexDirection: "column",
-                width: "100%",
-                scrollMarginTop: 24,
-              }}
-            >
-              <FinMetricsPrimaryCard
-                fillGridCell
-                primary={finMetricsData.primary}
-                hasIncomeStatement={hasIncomeStatementData}
-                incomeStatementRows={normalizedIncomeStatements}
-                incomeStatementCurrency={platformCurrency}
-                fxToggleConfig={finMetricsFxToggleConfig}
-                currencyMode={finMetricsCurrencyMode}
-                onCurrencyModeChange={setFinMetricsCurrencyMode}
-              />
-            </div>
-
-            {/* Fixed zones below row 1: main column (cols 1–2) and right rail (col 3) keep a set card order so positions never shift between profiles. */}
+            {/* Main column (cols 1–2, under Overview) and right rail (col 3) stack independently, in a set card order */}
             {(() => {
               // Card matrix: cards hide when empty, and tall rail cards that would
               // leave a blank hole under the main column move over to balance heights.
-              type ZoneCard = { id: string; col: "main" | "pair" | "rail"; weight: number; movable: boolean; show: boolean; node: () => React.ReactNode };
+              type ZoneCard = { id: string; col: "main" | "rail"; weight: number; movable: boolean; show: boolean; node: () => React.ReactNode };
+              const productDetailsProps = {
+                productRows: productTypeBarRows,
+                revenueRows: revenueModelRows.map((r) => ({ name: r.label, weight: r.value })),
+                dataRows: productDataToggleDataRows,
+              };
               const newsCardNode = (fillHeight = true) => (
                 <CompanyNewsSummaryCard
                   summary={topStories as CompanyNewsSummary}
@@ -4371,12 +4382,14 @@ const CompanyDetail = () => {
                   }}
                 />
               );
-              // News is always 1/3 width. Without an I&A card it leads the product grid, so Product type moves up beside it.
-              const newsLead = showNewsCard && !showInsights && !!topStories;
+              // News sits beside I&A in the main column, or in the rail when there's no I&A; always 1/3 of the page
+              // A single article moves to the top of the right rail as a compact card
+              const singleNews = !!topStories && topStories.total === 1;
+              const newsInMain = showNewsCard && showInsights && !!topStories && !singleNews;
+              const newsWeight = 110 + 95 * (topStories?.items.length ?? 0);
               const cards: ZoneCard[] = [
-                { id: "insights", col: "main" as const, weight: 330, movable: false, show: Boolean(showInsights), node: () => (
-                <div className="company-insights-news-row" style={{ display: "grid", gridTemplateColumns: showNewsCard && showInsights ? "1fr 1fr" : "1fr", gap: 12, alignItems: "start", minWidth: 0 }}>
-                {showNewsCard && topStories && newsCardNode(false)}
+                { id: "insights", col: "main" as const, weight: newsInMain ? Math.max(450, newsWeight) : 450, movable: false, show: Boolean(showInsights), node: () => (
+                <div className={`company-insights-news-row${newsInMain ? "" : " company-insights-news-row--single"}`}>
                 {showInsights && (
                 <div
                   className="insights-summary-card company-grid-insights"
@@ -4388,6 +4401,8 @@ const CompanyDetail = () => {
                 >
                   <InsightsCard
                     fillGridCell
+                    previewCount={INSIGHTS_PREVIEW_COUNT}
+                    stacked={newsInMain}
                     articles={
                       useOrderedInsights
                         ? insightsOrdered.slice((summaryInsightsPage - 1) * INSIGHTS_PREVIEW_COUNT, summaryInsightsPage * INSIGHTS_PREVIEW_COUNT)
@@ -4426,8 +4441,10 @@ const CompanyDetail = () => {
                   />
                 </div>
                 )}
+                {newsInMain && newsCardNode(false)}
                 </div>
                 ) },
+                { id: "newsrail", col: "rail" as const, weight: newsWeight, movable: false, show: Boolean(showNewsCard && topStories && (!showInsights || singleNews)), node: () => newsCardNode(false) },
                 { id: "events", col: "main" as const, weight: 350, movable: false, show: Boolean(corporateEvents.length > 0), node: () => (
                 <div className="company-grid-corporate-events">
                   <LinkPanel
@@ -4479,8 +4496,28 @@ const CompanyDetail = () => {
                   </LinkPanel>
                 </div>
                 ) },
-                // 1/3-width card, last in the right rail.
-                { id: "subsidiaries", col: "rail" as const, weight: 230, movable: false, show: Boolean(hasSubsidiaries), node: () => (
+                { id: "peers", col: "main" as const, weight: 330, movable: false, show: Boolean(peersAndTargets && (peersAndTargets.peers.items.length > 0 || peersAndTargets.acquisition_targets.items.length > 0)), node: () => (
+                <div className="company-grid-peers">
+                  <PeersTargetsCard
+                    peers={peersAndTargets?.peers.items ?? []}
+                    targets={peersAndTargets?.acquisition_targets.items ?? []}
+                    onOpenSection={
+                      hasFinancialMetricsCardData(financialMetricsCardRows)
+                        ? () => openProfileTab("Financial Intelligence")
+                        : undefined
+                    }
+                    onBenchmark={
+                      hasFinancialMetricsCardData(financialMetricsCardRows)
+                        ? () => {
+                            setActiveProfileTab("Financial Intelligence");
+                            if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
+                ) },
+                { id: "subsidiaries", col: "rail" as const, weight: subsidiariesCardWeight, movable: true, show: Boolean(hasSubsidiaries), node: () => (
                 <div className="company-grid-subsidiaries">
                   <LinkPanel
                     fillGridCell
@@ -4524,17 +4561,35 @@ const CompanyDetail = () => {
                   />
                 </div>
                 ) },
-                { id: "management", col: "pair" as const, weight: 200, movable: true, show: Boolean(hasManagement), node: () => (
+                { id: "management", col: "rail" as const, weight: 200, movable: true, show: Boolean(hasManagement), node: () => (
                   <div className="company-grid-management">
                     <ManagementCard
-                      fillGridCell
                       current={managementCurrentPeople}
                       past={managementPastPeople}
                       maxVisible={4}
                     />
                   </div>
                 ) },
-                { id: "fin2", col: "rail" as const, weight: 370, movable: false, show: Boolean(true), node: () => (
+                { id: "fin1", col: "rail" as const, weight: financialSectionHasData(finMetricsData.primary) ? 330 : 210, movable: false, show: Boolean(showPrimaryFinCard), node: () => (
+              <div
+                id="profile-financials"
+                className="company-grid-finance-primary desktop-financial-metrics v3-right-rail"
+                style={{ minWidth: 0, width: "100%", scrollMarginTop: 24 }}
+              >
+                <FinMetricsPrimaryCard
+                  hideEmptyTabs
+                  primary={finMetricsData.primary}
+                  hasIncomeStatement={hasIncomeStatementData}
+                  incomeStatementRows={normalizedIncomeStatements}
+                  incomeStatementCurrency={platformCurrency}
+                  onViewMore={showFinancialsTab ? () => openProfileTab("Financials") : undefined}
+                  fxToggleConfig={finMetricsFxToggleConfig}
+                  currencyMode={finMetricsCurrencyMode}
+                  onCurrencyModeChange={setFinMetricsCurrencyMode}
+                />
+              </div>
+                ) },
+                { id: "fin2", col: "rail" as const, weight: 420, movable: false, show: Boolean(showSecondaryFinCard), node: () => (
               <div
                 className="company-grid-finance-secondary desktop-financial-metrics v3-right-rail"
                 style={{
@@ -4546,106 +4601,62 @@ const CompanyDetail = () => {
                 }}
               >
                 <FinMetricsSecondaryCard
+                  hideEmptyTabs
                   subscription={finMetricsData.subscription}
                   other={finMetricsData.other}
+                  onViewMore={showFinancialsTab ? () => openProfileTab("Financials") : undefined}
                 />
               </div>
                 ) },
-                { id: "productmix", col: "pair" as const, weight: 440, movable: false, show: Boolean(showProductAttributes), node: () => null },
-                { id: "coreproducts", col: "pair" as const, weight: 170, movable: false, show: Boolean(showCoreProducts), node: () => (
-                <div
-                  className="company-grid-product-users"
-                >
-                  <ProductUsersListCard
-                    sections={coreProductsSections}
-                    useCaseSections={usersUseCaseSections}
-                    fillGridCell
-                  />
+                // Product type, Revenue model and Data collection sit inside Core Products, or on their own without a products list
+                { id: "products", col: "main" as const, weight: (showCoreProducts ? 60 + 46 * Math.max(coreProductsSections.length, usersUseCaseSections.length, 1) : 0) + (showProductAttributes ? 140 : 0), movable: false, show: Boolean(showCoreProducts || showProductAttributes), node: () => (
+                <div className="company-grid-product-users">
+                  {showCoreProducts ? (
+                    <ProductUsersListCard
+                      sections={coreProductsSections}
+                      useCaseSections={usersUseCaseSections}
+                      fillGridCell={false}
+                      splitCards
+                      aside={showProductAttributes ? <ProductDetailsPanel {...productDetailsProps} /> : undefined}
+                    />
+                  ) : (
+                    <ProductDetailsCard {...productDetailsProps} />
+                  )}
                 </div>
                 ) },
-                { id: "airisk", col: "rail" as const, weight: 520, movable: false, show: Boolean(aiRiskData != null && aiRiskData!.axes.length > 0), node: () => (
+                { id: "airisk", col: "rail" as const, weight: 520, movable: false, show: Boolean(
+                  companyDataType != null ||
+                    (aiRiskData != null && aiRiskData.axes.length > 0)
+                ), node: () => (
                 <div className="company-grid-ai-risk">
-                  <AIRiskCard
-                    fillGridCell
-                    hideDetail
-                    axes={aiRiskData!.axes}
-                    avgDefensibility={aiRiskData!.avgDefensibility}
-                    tier={aiRiskData!.tier}
-                    defaultActiveKey="data_moat"
+                  <DataTypeDefensibilityCard
+                    dataType={companyDataType}
+                    aiRisk={
+                      aiRiskData != null && aiRiskData.axes.length > 0
+                        ? {
+                            axes: aiRiskData.axes,
+                            avgDefensibility: aiRiskData.avgDefensibility,
+                            tier: aiRiskData.tier,
+                            defaultActiveKey: "data_moat",
+                          }
+                        : null
+                    }
                   />
                 </div>
                 ) },
               ].filter((c) => c.show);
-              const wide = cards.filter((c) => c.col === "main");
-              const pairOrder = ["headcount", "management"];
-              // Product cards (Product type / Core products) sit above Corporate Events.
-              const productIds = ["productmix", "coreproducts", "management"];
-              const productCards = cards
-                .filter((c) => productIds.includes(c.id))
-                .sort((x, y) => productIds.indexOf(x.id) - productIds.indexOf(y.id));
-              const eventsIdx = wide.findIndex((c) => c.id === "events");
-              const wideAbove = eventsIdx >= 0 ? wide.slice(0, eventsIdx) : wide;
-              const wideBelow = eventsIdx >= 0 ? wide.slice(eventsIdx) : [];
-              const pair = cards
-                .filter((c) => c.col === "pair" && !productIds.includes(c.id))
-                .sort((x, y) => pairOrder.indexOf(x.id) - pairOrder.indexOf(y.id));
-              const railOrder = ["fin2", "airisk", "headcount", "subsidiaries"];
-              const rail = cards
+              // Set card order in each column (Peers above Corporate Events, as in the design)
+              const mainOrder = ["insights", "products", "peers", "events"];
+              const railOrder = [...(singleNews ? ["newsrail"] : []), "fin1", "fin2", ...(singleNews ? [] : ["newsrail"]), "airisk", "headcount", "management", "subsidiaries"];
+              const mainCards = cards
+                .filter((c) => c.col === "main")
+                .sort((x, y) => mainOrder.indexOf(x.id) - mainOrder.indexOf(y.id));
+              let railCards = cards
                 .filter((c) => c.col === "rail")
                 .sort((x, y) => railOrder.indexOf(x.id) - railOrder.indexOf(y.id));
+              let movedCards: ZoneCard[] = [];
               const sum = (a: ZoneCard[]) => a.reduce((s, c) => s + c.weight, 0);
-              // Product block is a fixed 2-col grid: [productmix | coreproducts] over [data collection | management].
-              // Its height is the taller column, not the sum of its cards.
-              const zoneW = (id: string) => productCards.find((c) => c.id === id)?.weight ?? 0;
-              const productZoneW = Math.max(zoneW("productmix"), zoneW("coreproducts") + zoneW("management"));
-              const renderProductZone = () =>
-                (productCards.length > 0 || newsLead) && (
-                  <div className="company-grid-product-zone">
-                    {newsLead && <div className="product-zone-cell">{newsCardNode()}</div>}
-                    {(showProductType || showRevenueModel) && (
-                      <div className="product-zone-cell">
-                        <ProductTypeRevenueCard
-                          fillGridCell
-                          productRows={productTypeBarRows}
-                          revenueRows={revenueModelRows.map((r) => ({
-                            name: r.label,
-                            weight: r.value,
-                          }))}
-                        />
-                      </div>
-                    )}
-                    {showCoreProducts && (
-                      <div className="product-zone-cell">
-                        <ProductUsersListCard
-                          sections={coreProductsSections}
-                          useCaseSections={usersUseCaseSections}
-                          fillGridCell
-                        />
-                      </div>
-                    )}
-                    {showDataCollection && (
-                      <div className="product-zone-cell">
-                        <DataCollectionCard
-                          fillGridCell
-                          productRows={productTypeBarRows}
-                          dataRows={productDataToggleDataRows}
-                        />
-                      </div>
-                    )}
-                    {hasManagement && (
-                      <div className="product-zone-cell">
-                        <ManagementCard
-                          fillGridCell
-                          current={managementCurrentPeople}
-                          past={managementPastPeople}
-                          maxVisible={4}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              // The lower-main area is two independent vertical stacks; each card goes
-              // into the shorter stack (ties -> left), so nothing is stretched.
+              // Rail cards moved under the main column: one fills the width, two share it
               const splitPair = (a: ZoneCard[]): [ZoneCard[], ZoneCard[]] => {
                 const left: ZoneCard[] = [];
                 const right: ZoneCard[] = [];
@@ -4653,77 +4664,51 @@ const CompanyDetail = () => {
                 return [left, right];
               };
               const pairWeight = (a: ZoneCard[]) => {
+                if (a.length <= 1) return sum(a);
                 const [l, r] = splitPair(a);
                 return Math.max(sum(l), sum(r));
               };
-              let pairCards = [...pair];
-              let railCards = [...rail];
-              const fin = rail.find((c) => c.id === "fin2");
-              const ai = rail.find((c) => c.id === "airisk");
-              // Aligned mode: when the AI card is shown and the top stack (Insights...) is about
-              // as tall as Financial Metrics, the lower tier starts on one line in both zones, so
-              // AI sits level with Product type / Data Collection / Core Products. The shorter
-              // top block simply leaves extra space under it (nothing is cut or stretched).
-              const aligned = Boolean(fin && ai) && Math.abs(sum(wide) + productZoneW - (fin?.weight ?? 0)) <= 130;
-              const mainH = (p: ZoneCard[]) => sum(wide) + productZoneW + pairWeight(p);
-              // Positions are fixed: product cards live in the main column, AI + financials in the right rail.
-              // Only Headcount / Management may hop from the main column to the rail
-              // when the main column is taller, so any leftover gap is always in the
-              // bottom-left corner (main column shorter than the rail), never the right.
+              // The Overview card tops the main column; without a description its fields sit in two short columns
+              const overviewWeight = hasCompanyDescription ? 400 : 180;
+              const mainH = (moved: ZoneCard[]) => overviewWeight + sum(mainCards) + pairWeight(moved);
+              // A longer rail leaves space bottom left, so it costs double: spare space should end up bottom right
               const cost = (mainHeight: number, railHeight: number) =>
-                mainHeight > railHeight ? (mainHeight - railHeight) * 2 : railHeight - mainHeight;
-              for (let guard = 0; guard < 4 && !aligned; guard++) {
-                const current = cost(mainH(pairCards), sum(railCards));
+                railHeight > mainHeight ? (railHeight - mainHeight) * 2 : mainHeight - railHeight;
+              // Movable rail cards (Management, Subsidiaries) move under the main column when that closes the gap
+              for (let guard = 0; guard < 3; guard++) {
+                const current = cost(mainH(movedCards), sum(railCards));
                 let best: { cost: number; card: ZoneCard } | null = null;
-                for (const c of pairCards) {
-                  if (!c.movable) continue;
-                  const k = cost(mainH(pairCards.filter((x) => x !== c)), sum(railCards) + c.weight);
+                for (const c of railCards) {
+                  if (!c.movable || railCards.length <= 1) continue;
+                  const k = cost(mainH([...movedCards, c]), sum(railCards.filter((x) => x !== c)));
                   if (k < current && (!best || k < best.cost)) best = { cost: k, card: c };
                 }
                 if (!best) break;
                 const moving = best.card;
-                pairCards = pairCards.filter((x) => x !== moving);
-                railCards = [...railCards, moving];
+                railCards = railCards.filter((x) => x !== moving);
+                movedCards = [...movedCards, moving].sort((x, y) => railOrder.indexOf(x.id) - railOrder.indexOf(y.id));
               }
-              const renderPair = (cardsIn: ZoneCard[]) =>
-                cardsIn.length > 0 && (
-                  <div className="company-zone-pair">
-                    {splitPair(cardsIn).map((col, i) => (
-                      <div key={i} className="company-zone-pair-col">
+              const renderMoved = () =>
+                movedCards.length > 0 && (
+                  <div className={`company-col-pair${movedCards.length === 1 ? " company-col-pair--single" : ""}`}>
+                    {(movedCards.length === 1 ? [movedCards] : splitPair(movedCards)).map((col, i) => (
+                      <div key={i} className="company-col-pair-col">
                         {col.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
                       </div>
                     ))}
                   </div>
                 );
-              if (aligned) {
-                return (
-                  <>
-                    <div className="company-zone-top-left">
-                      {wideAbove.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                      {renderProductZone()}
-                      {wideBelow.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                    </div>
-                    <div className="company-zone-top-right">{fin?.node()}</div>
-                    <div className="company-zone-low-left">{renderPair(pairCards)}</div>
-                    <div className="company-zone-low-right">
-                      {railCards
-                        .filter((c) => c.id !== "fin2")
-                        .map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                    </div>
-                  </>
-                );
-              }
               return (
                 <>
-                  <div className="company-zone-main">
-                    {wideAbove.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                    {renderProductZone()}
-                    {wideBelow.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                    {renderPair(pairCards)}
+                  <div className="company-col-main">
+                    {mainCards.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
+                    {renderMoved()}
                   </div>
-                  <div className="company-zone-rail">
-                    {railCards.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
-                  </div>
+                  {railCards.length > 0 && (
+                    <div className="company-col-rail">
+                      {railCards.map((c) => <React.Fragment key={c.id}>{c.node()}</React.Fragment>)}
+                    </div>
+                  )}
                 </>
               );
             })()}

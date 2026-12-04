@@ -1,5 +1,6 @@
 "use client";
 
+import { DataSourceTag } from "@/components/tags/DataSourceTag";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import {
@@ -36,6 +37,7 @@ import { exportFinancialMetricsView } from "@/lib/companyFinancialsExport";
 import {
   buildIncomeStatementFinancialsViewModel,
   remapIncomeStatementToTableYears,
+  resolveIncomeStatementCellDisplay,
 } from "@/lib/incomeStatementFinancials";
 import type { NormalizedIncomeStatementRow } from "@/lib/incomeStatement";
 import { IncomeStatementFinancialsCard } from "@/components/company/IncomeStatementFinancialsCard";
@@ -53,6 +55,7 @@ type Props = {
   incomeStatementRows?: NormalizedIncomeStatementRow[];
   /** Full fiscal-year history for the Financials tab income statement table. */
   incomeStatementHistoryRows?: NormalizedIncomeStatementRow[];
+  hideEmptyCards?: boolean;
 };
 
 function ExportButton({
@@ -112,8 +115,7 @@ function SourceLegend({
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         {FI_SOURCE_TYPES_UI_ORDER.map((type) => {
           const checked = allowedSources.includes(type);
-          const isDisabled =
-            disabled || (checked && allowedSources.length <= 1);
+          const isDisabled = disabled;
           return (
             <label
               key={type}
@@ -191,19 +193,30 @@ function MetricValueCell({
   const isEmpty = display === "-";
 
   return (
-    <span
+    <div
       style={{
-        fontFamily: T.sans,
-        fontSize: 13,
-        fontWeight: isEmpty ? 600 : 700,
-        color: isEmpty ? T.faint : sourceTypeColor(cell.sourceType),
-        fontVariantNumeric: "tabular-nums",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 4,
         minWidth: 0,
-        textAlign: "center",
       }}
     >
-      {display}
-    </span>
+      <span
+        style={{
+          fontFamily: T.sans,
+          fontSize: 13,
+          fontWeight: isEmpty ? 600 : 700,
+          color: isEmpty ? T.faint : sourceTypeColor(cell.sourceType),
+          fontVariantNumeric: "tabular-nums",
+          minWidth: 0,
+          textAlign: "center",
+        }}
+      >
+        {display}
+      </span>
+      {isEmpty ? null : <DataSourceTag label={cell.sourceLabel} />}
+    </div>
   );
 }
 
@@ -363,12 +376,15 @@ function FinancialsMetricsCard({
   );
 }
 
+const ALLOWED_SOURCES_STORAGE_KEY = "asx.financials.allowedSources";
+
 export function CompanyFinancialsSection({
   rows,
   loading,
   companyName,
   incomeStatementRows = [],
   incomeStatementHistoryRows = [],
+  hideEmptyCards = false,
 }: Props) {
   const { currency: platformCurrency } = usePlatformCurrency();
   const [allowedSources, setAllowedSources] = useState<FiMetricSourceType[]>([
@@ -376,6 +392,36 @@ export function CompanyFinancialsSection({
   ]);
   const [currencyMode, setCurrencyMode] =
     useState<CurrencyDisplayMode>("preferred");
+
+  // Remember the Data source selection across companies (read after mount to avoid a hydration mismatch).
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(ALLOWED_SOURCES_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as unknown;
+        if (Array.isArray(saved)) {
+          setAllowedSources(
+            FI_SOURCE_TYPES.filter((type) => saved.includes(type))
+          );
+        }
+      }
+    } catch {
+      /* storage unavailable: keep the default */
+    }
+    setSourcesLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!sourcesLoaded) return;
+    try {
+      window.localStorage.setItem(
+        ALLOWED_SOURCES_STORAGE_KEY,
+        JSON.stringify(allowedSources)
+      );
+    } catch {
+      /* ignore */
+    }
+  }, [allowedSources, sourcesLoaded]);
 
   const incomeStatementSourceRows =
     incomeStatementHistoryRows.length > 0
@@ -396,10 +442,21 @@ export function CompanyFinancialsSection({
     setCurrencyMode("preferred");
   }, [platformCurrency, rows, incomeStatementSourceRows]);
 
-  const model = useMemo(
+  const fullModel = useMemo(
     () => buildCompanyFinancialsViewModel(rows, platformCurrency),
     [rows, platformCurrency]
   );
+
+  // Metric tables show only when a metric has a value in some year
+  const model = useMemo(() => {
+    if (!hideEmptyCards) return fullModel;
+    const cards = fullModel.cards.filter((card) =>
+      card.metrics.some((metric) =>
+        Object.values(metric.cellsByYear).some((cell) => cell.display !== "-")
+      )
+    );
+    return { years: cards.length > 0 ? fullModel.years : [], cards };
+  }, [fullModel, hideEmptyCards]);
 
   const incomeStatementModel = useMemo(
     () =>
@@ -451,7 +508,6 @@ export function CompanyFinancialsSection({
     setAllowedSources((prev) => {
       const nextSet = new Set(prev);
       if (nextSet.has(type)) {
-        if (nextSet.size <= 1) return prev;
         nextSet.delete(type);
       } else {
         nextSet.add(type);
@@ -477,6 +533,47 @@ export function CompanyFinancialsSection({
   ]);
 
   const hasIncomeStatement = alignedIncomeStatementModel != null;
+
+  // With a source unticked: hide rows with no visible figure, then cards with no rows.
+  const filterActive = allowedSources.length < FI_SOURCE_TYPES.length;
+
+  const visibleCards = useMemo(() => {
+    if (!filterActive) return model.cards;
+    return model.cards
+      .map((card) => ({
+        ...card,
+        metrics: card.metrics.filter((metric) =>
+          tableYears.some((year) => {
+            const cell = metric.cellsByYear[year];
+            return (
+              cell != null &&
+              getVisibleFinancialsCellDisplay(cell, allowedSources, currencyMode) !==
+                "-"
+            );
+          })
+        ),
+      }))
+      .filter((card) => card.metrics.length > 0);
+  }, [model.cards, filterActive, tableYears, allowedSources, currencyMode]);
+
+  const visibleIncomeStatementModel = useMemo(() => {
+    if (!alignedIncomeStatementModel) return null;
+    if (!filterActive) return alignedIncomeStatementModel;
+    if (!allowedSources.includes(alignedIncomeStatementModel.sourceType)) {
+      return null;
+    }
+    const metrics = alignedIncomeStatementModel.metrics.filter((metric) =>
+      metric.cells.some(
+        (cell) => resolveIncomeStatementCellDisplay(cell, currencyMode) !== "-"
+      )
+    );
+    return metrics.length > 0
+      ? { ...alignedIncomeStatementModel, metrics }
+      : null;
+  }, [alignedIncomeStatementModel, filterActive, allowedSources, currencyMode]);
+
+  const nothingVisible =
+    visibleCards.length === 0 && visibleIncomeStatementModel == null;
 
   if (loading && !hasMetrics && !hasIncomeStatement) {
     return (
@@ -550,9 +647,23 @@ export function CompanyFinancialsSection({
         </div>
       ) : null}
 
-      {hasIncomeStatement && alignedIncomeStatementModel ? (
+      {nothingVisible ? (
+        <div
+          style={{
+            padding: "32px 0",
+            textAlign: "center",
+            color: T.muted,
+            fontFamily: T.sans,
+            fontSize: 14,
+          }}
+        >
+          No figures match the selected data sources.
+        </div>
+      ) : null}
+
+      {visibleIncomeStatementModel && alignedIncomeStatementModel ? (
         <IncomeStatementFinancialsCard
-          model={alignedIncomeStatementModel}
+          model={visibleIncomeStatementModel}
           showYoyColumn={incomeStatementShowYoy}
           reserveYoyColumn={
             !incomeStatementUsesHistory && showTableYoyColumn
@@ -570,7 +681,7 @@ export function CompanyFinancialsSection({
 
       {!hasMetrics
         ? null
-        : model.cards.map((card) => (
+        : visibleCards.map((card) => (
             <FinancialsMetricsCard
               key={card.id}
               card={card}

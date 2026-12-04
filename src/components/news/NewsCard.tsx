@@ -11,14 +11,14 @@ import { fetchIaContentType, type NewsArticle, type NewsRef } from "@/lib/news";
 import { trackKeyAction } from "@/lib/tracking";
 import type { ArticleSeries } from "@/types/insightsAnalysis";
 import {
-  dotPillStyleFromTone,
   ENTITY_TONES,
+  dotPillStyleFromTone,
   formatTransactionStatusLabel,
   getInsightsTypeTone,
   getNewsSubtypeTone,
   getTransactionStatusTone,
-  pillStyleFromTone,
   researchPillStyleFromTone,
+  tagColourStyle,
 } from "@/lib/tagColors";
 
 type Props = {
@@ -162,7 +162,7 @@ function SectorTags({
 }: {
   sectors: string[];
   label?: string;
-  tone?: Parameters<typeof pillStyleFromTone>[0];
+  tone?: Parameters<typeof tagColourStyle>[0];
 }) {
   const [expanded, setExpanded] = useState(false);
   if (sectors.length === 0) return null;
@@ -172,7 +172,7 @@ function SectorTags({
     <div className="nw-tags">
       {label && <span className="nw-tags-label">{label}</span>}
       {visibleSectors.map((sector) => (
-        <span className="nw-sector" key={sector} style={pillStyleFromTone(tone)}>
+        <span className="nw-sector" key={sector} style={tagColourStyle(tone)}>
           {sector}
         </span>
       ))}
