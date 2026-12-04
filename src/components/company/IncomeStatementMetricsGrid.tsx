@@ -30,12 +30,11 @@ function buildIncomeStatementMinWidth(
   periodCount: number,
   includeYoyColumn: boolean
 ): number {
-  const colCount = 1 + periodCount + (includeYoyColumn ? 1 : 0) + 1;
+  const colCount = 1 + periodCount + (includeYoyColumn ? 1 : 0);
   const colsMin =
     LABEL_COL_MIN +
     periodCount * PERIOD_COL_MIN +
-    (includeYoyColumn ? TRAILING_COL_MIN : 0) +
-    TRAILING_COL_MIN;
+    (includeYoyColumn ? TRAILING_COL_MIN : 0);
   return colsMin + GRID_COLUMN_GAP * (colCount - 1);
 }
 
@@ -44,29 +43,6 @@ function columnKey(
   index: number
 ): string {
   return model.columnKeys[index] ?? `col-${index}`;
-}
-
-function SourceCell({ sourceType }: { sourceType: FiMetricSourceType | null }) {
-  if (!sourceType) {
-    return (
-      <span style={{ fontFamily: T.sans, fontSize: 13, color: T.muted }}>-</span>
-    );
-  }
-
-  return (
-    <span
-      style={{
-        fontFamily: T.sans,
-        fontSize: 11.5,
-        fontWeight: 600,
-        color: T.muted,
-        textAlign: "center",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {sourceType}
-    </span>
-  );
 }
 
 function YoyValueCell({ value, visible }: { value: string; visible: boolean }) {
@@ -160,7 +136,7 @@ export function IncomeStatementMetricsGrid({
     () =>
       gridTemplateOverride ??
       buildFinancialsTableGridTemplate(periodCount, includeYoyColumn, {
-        includeSourceColumn: true,
+        includeSourceColumn: false,
       }),
     [gridTemplateOverride, periodCount, includeYoyColumn]
   );
@@ -201,7 +177,6 @@ export function IncomeStatementMetricsGrid({
           {includeYoyColumn ? (
             <span style={{ textAlign: "center" }}>YoY</span>
           ) : null}
-          <span style={{ textAlign: "center" }}>Source</span>
         </div>
 
         {model.metrics.map((metric, index) => (
@@ -260,11 +235,6 @@ export function IncomeStatementMetricsGrid({
                 )}
               </div>
             ) : null}
-            <div style={{ display: "flex", justifyContent: "center" }}>
-              <SourceCell
-                sourceType={sourceVisible ? model.sourceType : null}
-              />
-            </div>
           </div>
         ))}
       </div>
