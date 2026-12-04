@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
-const XANO_PORTFOLIO_BASE = "https://xdil-abvj-o7rq.e2.xano.io/api:xbsQ0H4R:develop";
+import { XANO_USER_PORTFOLIO_BASE } from "@/lib/portfolioApi";
+
+const XANO_PORTFOLIO_BASE = XANO_USER_PORTFOLIO_BASE;
 
 const VALID_ENTITY_TYPES = new Set([
   "company",
