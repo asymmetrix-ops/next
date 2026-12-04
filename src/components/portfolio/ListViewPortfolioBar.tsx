@@ -39,7 +39,27 @@ type Props = {
   onApplySaved: (filters: Record<string, unknown>) => void;
   /** Admin only: select every result of the current filters (all pages). */
   onSelectAll?: (ids: number[]) => void;
+  /**
+   * Where the list lives (e.g. "sector:12"). Saved filters remember it: a scoped list shows only the
+   * sets saved on the same page, the main list views show the unscoped ones.
+   */
+  scope?: string;
+  /** Offer "Keep this list updated" (defaults to company lists). Off when the filters cannot be replayed by the server. */
+  canKeepSynced?: boolean;
 };
+
+const SCOPE_KEY = "__scope";
+
+function scopeOf(filters: unknown): string | null {
+  const v = (filters as Record<string, unknown> | null | undefined)?.[SCOPE_KEY];
+  return typeof v === "string" && v ? v : null;
+}
+
+function withoutScope(filters: Record<string, unknown>): Record<string, unknown> {
+  const { [SCOPE_KEY]: _scope, ...rest } = filters;
+  void _scope;
+  return rest;
+}
 
 type NameDialog = { mode: "save" } | { mode: "rename"; filter: SavedFilter };
 
@@ -55,6 +75,8 @@ export function ListViewPortfolioBar({
   collectIds,
   onApplySaved,
   onSelectAll,
+  scope,
+  canKeepSynced,
 }: Props) {
   const { user } = useAuth();
   const canSelectAll = Boolean(onSelectAll) && isAdminUser(user) && resultCount > 0;
@@ -73,11 +95,21 @@ export function ListViewPortfolioBar({
 
   const refresh = useCallback(async () => {
     try {
-      setSaved(await listSavedFilters(entityType));
+      const all = await listSavedFilters(entityType);
+      setSaved(all.filter((f) => scopeOf(f.filters) === (scope ?? null)));
     } catch {
       setSaved([]);
     }
-  }, [entityType]);
+  }, [entityType, scope]);
+
+  /** What gets stored: the applied filters, tagged with the page they were made on. */
+  const toStored = useCallback(
+    (f: Record<string, unknown> | undefined) => ({
+      ...stripNonFilterKeys(f ?? {}),
+      ...(scope ? { [SCOPE_KEY]: scope } : {}),
+    }),
+    [scope]
+  );
 
   useEffect(() => {
     void refresh();
@@ -88,6 +120,8 @@ export function ListViewPortfolioBar({
   onApplySavedRef.current = onApplySaved;
   const stashedRef = useRef<Record<string, unknown> | null | undefined>(undefined);
   useEffect(() => {
+    // Only the main list views consume "Open with these filters".
+    if (scope) return;
     if (stashedRef.current === undefined) {
       stashedRef.current = takeStashedFilters(entityType);
     }
@@ -98,7 +132,7 @@ export function ListViewPortfolioBar({
       onApplySavedRef.current(stashed);
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [entityType]);
+  }, [entityType, scope]);
 
   const visible = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -147,7 +181,7 @@ export function ListViewPortfolioBar({
         await createSavedFilter({
           entityType,
           name,
-          filters: stripNonFilterKeys(filters ?? {}),
+          filters: toStored(filters),
         });
         toast.success(`Saved filters "${name.trim()}"`);
       } else {
@@ -164,7 +198,7 @@ export function ListViewPortfolioBar({
 
   const overwrite = async (item: SavedFilter) => {
     try {
-      await updateSavedFilter(item.id, stripNonFilterKeys(filters ?? {}));
+      await updateSavedFilter(item.id, toStored(filters));
       toast.success(`Updated "${item.name}" with the current filters`);
       await refresh();
     } catch (e) {
@@ -367,7 +401,7 @@ export function ListViewPortfolioBar({
                       onApply={() => {
                         closeMenu();
                         onApplySaved(
-                          (item.filters ?? {}) as Record<string, unknown>
+                          withoutScope((item.filters ?? {}) as Record<string, unknown>)
                         );
                       }}
                       onRename={() => {
@@ -541,19 +575,7 @@ export function ListViewPortfolioBar({
           name: suggestSavedFilterName(entityPlural, filters ?? {}),
           filters: stripNonFilterKeys(filters ?? {}),
         }}
-        onSaveFiltersForSync={
-          entityType === "company"
-            ? async (listName) => {
-                const created = await createSavedFilter({
-                  entityType,
-                  name: listName,
-                  filters: stripNonFilterKeys(filters ?? {}),
-                });
-                void refresh();
-                return created.id ?? null;
-              }
-            : undefined
-        }
+        canKeepSynced={canKeepSynced ?? entityType === "company"}
       />
     </>
   );

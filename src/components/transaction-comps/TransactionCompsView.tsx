@@ -19,6 +19,8 @@ import { exportTransactionCompsList } from "@/lib/listExport/transactionCompsLis
 import { trackKeyAction } from "@/lib/tracking";
 import { locationsService } from "@/lib/locationsService";
 import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllEntityIds } from "@/lib/listExport/collectEntityIds";
 import { SearchTablePagination } from "@/components/search/SearchTablePagination";
 import {
   fetchTransactionCompsOptionsServer,
@@ -455,6 +457,46 @@ export function TransactionCompsView({
         </div>
       </div>
 
+      <div className="px-7">
+        <ListViewPortfolioBar
+          entityType="company"
+          entityPlural="Companies"
+          scope={`transaction-comps${
+            primarySectorId != null
+              ? `:sector-${primarySectorId}`
+              : secondarySectorId != null
+                ? `:sub-sector-${secondarySectorId}`
+                : ""
+          }`}
+          canKeepSynced={false}
+          filters={filterState as unknown as Record<string, unknown>}
+          hasFilters={
+            filterState.filters.length > 0 || filterState.searchText.trim() !== ""
+          }
+          resultCount={total}
+          collectIds={(maxIds) =>
+            collectAllEntityIds(
+              async (pageNum) => {
+                const data = await fetchTransactionCompsServer(buildQuery(pageNum, 100));
+                const items = (data?.items ?? []) as unknown as Record<string, unknown>[];
+                return {
+                  items,
+                  pageTotal: Math.max(1, Math.ceil((data?.total ?? 0) / 100)),
+                  totalCount: data?.total ?? 0,
+                };
+              },
+              (row) => Number(row.company_id) || 0,
+              100,
+              maxIds
+            )
+          }
+          onSelectAll={(ids) => setSelectedIds(new Set(ids))}
+          onApplySaved={(f) =>
+            setFilterState({ ...EMPTY_FILTER_STATE, ...(f as Partial<FilterBarState>) })
+          }
+        />
+      </div>
+
       {error ? (
         <div className="px-7 py-10 text-red-600">{error}</div>
       ) : (
@@ -462,7 +504,6 @@ export function TransactionCompsView({
           {selectedIds.size > 0 && (
             <BulkPortfolioActionToolbar
               entityType="company"
-              exportOnly
               entityIds={Array.from(selectedIds)}
               onClearSelection={() => setSelectedIds(new Set())}
               exporting={exporting}

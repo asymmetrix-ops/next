@@ -34,7 +34,8 @@ type BulkAddToPortfolioModalProps = {
    * When given (company lists only), "Create new list" offers "Keep this list
    * updated". It must save the current filters and return the saved filter id.
    */
-  onSaveFiltersForSync?: (name: string) => Promise<number | null>;
+  /** Show "Keep this list updated" (the filters are sent once, with the list). */
+  canKeepSynced?: boolean;
   onComplete?: () => void;
 };
 
@@ -58,7 +59,7 @@ export function BulkAddToPortfolioModal({
   resultCount,
   savedFilterId,
   filtersSource,
-  onSaveFiltersForSync,
+  canKeepSynced,
   onComplete,
 }: BulkAddToPortfolioModalProps) {
   const fetchPortfolio = usePortfolioStore((s) => s.fetchPortfolio);
@@ -176,12 +177,13 @@ export function BulkAddToPortfolioModal({
   const runAdd = async (ids: number[], action: BulkPortfolioAction) => {
     setSubmitting(true);
     try {
-      let linkedFilterId = savedFilterId ?? null;
       const wantsSync =
-        keepSynced && action.mode === "new_list" && Boolean(onSaveFiltersForSync);
-      if (wantsSync && onSaveFiltersForSync && action.mode === "new_list") {
-        linkedFilterId = await onSaveFiltersForSync(action.name);
-      }
+        keepSynced &&
+        action.mode === "new_list" &&
+        Boolean(canKeepSynced) &&
+        Boolean(filtersSource);
+      // A synced list gets its own copy of the filters from the server; otherwise no link.
+      const linkedFilterId = wantsSync ? null : savedFilterId ?? null;
       const result = await bulkAddEntitiesToPortfolio(
         entityType,
         ids,
@@ -189,12 +191,13 @@ export function BulkAddToPortfolioModal({
         setProgress,
         {
           savedFilterId: linkedFilterId,
-          keepSynced: wantsSync && linkedFilterId != null,
+          keepSynced: wantsSync,
+          filters: wantsSync ? filtersSource?.filters : undefined,
           source:
             resolveEntityIds && filtersSource
               ? {
                   ...filtersSource,
-                  savedFilterId: linkedFilterId ?? savedFilterId ?? null,
+                  savedFilterId: linkedFilterId,
                 }
               : undefined,
         }
@@ -351,7 +354,7 @@ export function BulkAddToPortfolioModal({
               <p className="text-xs text-gray-500 mt-0.5">
                 Create a list and add all of them to it.
               </p>
-              {mode === "new_list" && onSaveFiltersForSync && (
+              {mode === "new_list" && canKeepSynced && (
                 <label className="mt-3 flex items-center gap-2 text-sm text-gray-800">
                   <input
                     type="checkbox"

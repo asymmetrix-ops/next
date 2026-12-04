@@ -27,6 +27,9 @@ import {
   buildCompaniesSearchPayload,
 } from "@/lib/companiesFilterPayload";
 import type { FilterBarState } from "@/components/companies/CompaniesFilterBar";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 export type ScopedCompaniesPanelProps = {
   primarySectorId?: number;
@@ -46,6 +49,8 @@ export type ScopedCompaniesPanelProps = {
   lockSectorScope?: boolean;
   /** Only show companies that are in this My Portfolio list (every filter is applied on top). */
   restrictToListId?: number;
+  /** Show the shared list toolbar: Save filters, add all filtered results to a list, select all. */
+  showListBar?: boolean;
   /** Rendered between the filter bar and the table, e.g. bulk actions for the selected rows. */
   renderSelectionBar?: (selection: {
     selectedIds: Set<number>;
@@ -208,6 +213,7 @@ export function ScopedCompaniesPanel({
   defaultColumnKeys = DEFAULT_VISIBLE_COMPANY_COLUMN_KEYS,
   lockSectorScope = false,
   restrictToListId,
+  showListBar = false,
   renderSelectionBar,
 }: ScopedCompaniesPanelProps) {
   const {
@@ -328,11 +334,20 @@ export function ScopedCompaniesPanel({
     toggleSelection: toggleCompanySelection,
     togglePageSelection,
     clearSelection,
+    selectMany,
   } = useEntitySelection(filtersKey);
 
   const emptySelectionSet = useMemo(() => new Set<number>(), []);
   const noopToggle = useCallback(() => {}, []);
   const noopTogglePage = useCallback(() => {}, []);
+
+  const listScope = `${
+    primarySectorId != null
+      ? `sector:${primarySectorId}`
+      : secondarySectorId != null
+        ? `sub-sector:${secondarySectorId}`
+        : "scoped"
+  }${fixedOwnershipTypeIds?.length ? `:own-${fixedOwnershipTypeIds.join("-")}` : ""}`;
 
   const matchCountOverride =
     fixedOwnershipTypeIds != null ? pagination.itemsReceived : undefined;
@@ -444,6 +459,32 @@ export function ScopedCompaniesPanel({
           hideFilterBar={!enableFilterControl}
           lockPrimarySectorFilter={lockSectorScope}
           selectedCount={enableRowSelection ? selectedCompanyIds.size : 0}
+        />
+      )}
+      {showListBar && restrictToListId == null && (
+        <ListViewPortfolioBar
+          entityType="company"
+          entityPlural="Companies"
+          filters={currentFilters as Record<string, unknown> | undefined}
+          hasFilters={hasActiveFilters(
+            currentFilters as Record<string, unknown> | undefined,
+            buildScopedFilters() as unknown as Record<string, unknown>
+          )}
+          resultCount={pagination.totalCount || pagination.itemsReceived || 0}
+          collectIds={(maxIds) =>
+            collectAllCompanyIds(
+              (currentFilters ?? buildScopedFilters()) as never,
+              maxIds
+            )
+          }
+          onSelectAll={enableRowSelection ? selectMany : undefined}
+          scope={listScope}
+          onApplySaved={(f) => {
+            void fetchRestricted(1, {
+              ...buildScopedFilters(),
+              ...f,
+            } as Filters);
+          }}
         />
       )}
       {renderSelectionBar?.({

@@ -321,7 +321,7 @@ const SubSectorPage = () => {
 
         <main style={{ flex: 1, padding: "18px 20px 40px" }}>
           {activeTab === "all" && hasValidId && (
-            <ScopedCompaniesPanel secondarySectorId={subSectorId} embedded />
+            <ScopedCompaniesPanel secondarySectorId={subSectorId} embedded showListBar />
           )}
 
           {activeTab === "transactions" && hasValidId && (

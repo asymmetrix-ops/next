@@ -44,6 +44,9 @@ import {
 } from "@/components/investors/investorPortfolioColumns";
 
 import { getCompanyServerSortColumn } from "@/components/companies/companiesTableSort";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllCompanyIds } from "@/lib/listExport/companiesListExport";
+import { hasActiveFilters } from "@/lib/savedFilterUtils";
 
 export type InvestorPortfolioTabProps = {
   investorId: string;
@@ -425,6 +428,7 @@ export function InvestorPortfolioTab({
     toggleSelection: toggleCompanySelection,
     togglePageSelection,
     clearSelection,
+    selectMany,
   } = useEntitySelection(filtersKey);
 
   const lockedScopeChips = useMemo(
@@ -528,6 +532,28 @@ export function InvestorPortfolioTab({
               ? undefined
               : (portfolioIds.count_current ?? portfolioIds.current_ids.length)
           }
+        />
+
+        <ListViewPortfolioBar
+          entityType="company"
+          entityPlural="Companies"
+          filters={currentFilters as Record<string, unknown> | undefined}
+          hasFilters={hasActiveFilters(
+            currentFilters as Record<string, unknown> | undefined,
+            createDefaultFilters() as unknown as Record<string, unknown>
+          )}
+          resultCount={pagination.totalCount || 0}
+          collectIds={(maxIds) =>
+            collectAllCompanyIds(
+              (enrichedFilters ?? currentFilters ?? createDefaultFilters()) as never,
+              maxIds
+            )
+          }
+          onSelectAll={selectMany}
+          scope={`investor-portfolio:${investorId}`}
+          onApplySaved={(f) => {
+            void fetchCompanies(1, { ...createDefaultFilters(), ...f } as Filters);
+          }}
         />
 
         <CompanySection

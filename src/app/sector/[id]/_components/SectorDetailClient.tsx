@@ -2974,6 +2974,7 @@ const SectorDetailPage = ({
                 embedded
                 columnsStorageScope="session"
                 columnsStorageKey={`sector-all-companies-${sectorId}`}
+                showListBar
               />
             </div>
           ) : null
@@ -2987,6 +2988,7 @@ const SectorDetailPage = ({
               lockSectorScope
               columnsStorageScope="session"
               columnsStorageKey={`sector-public-companies-${sectorId}`}
+              showListBar
             />
           ) : null
         ) : activeTab === "subsectors" ? (

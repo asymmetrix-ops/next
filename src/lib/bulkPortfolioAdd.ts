@@ -37,6 +37,7 @@ export async function bulkAddEntitiesToPortfolio(
   options?: {
     savedFilterId?: number | null;
     keepSynced?: boolean;
+    filters?: Record<string, unknown>;
     /** Filters the ids came from; omitted for hand-picked rows. */
     source?: ListFilterSource;
   }
@@ -74,6 +75,7 @@ export async function bulkAddEntitiesToPortfolio(
           entityIds: ids,
           savedFilterId: options?.savedFilterId,
           keepSynced: options?.keepSynced,
+          filters: options?.filters,
           source: options?.source,
         },
         (done) => report(done)

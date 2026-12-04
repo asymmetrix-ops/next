@@ -113,6 +113,8 @@ export async function bulkCreateListWithEntities(
     entityIds: number[];
     savedFilterId?: number | null;
     keepSynced?: boolean;
+    /** Filters of the list view; with keepSynced the server stores a private copy on the list. */
+    filters?: Record<string, unknown>;
     source?: ListFilterSource;
   },
   onProgress?: (done: number, total: number) => void
@@ -129,6 +131,7 @@ export async function bulkCreateListWithEntities(
     entity_ids: first,
     ...(input.savedFilterId ? { saved_filter_id: input.savedFilterId } : {}),
     ...(input.keepSynced ? { keep_synced: true } : {}),
+    ...(input.keepSynced && input.filters ? { filters: input.filters } : {}),
     ...toSourcePayload(source),
   })) as Record<string, unknown> | null;
 
