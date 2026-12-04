@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { RowCheckbox, RowSelectionBar, useRowSelection } from "@/components/portfolio/RowSelection";
 import Link from "next/link";
 import {
   LinkPanel,
@@ -72,9 +73,13 @@ function PersonRow({
   showDeals,
   deals,
   advisorId,
+  selected,
+  onToggle,
 }: {
   person: AdvisorPerson;
   last: boolean;
+  selected: boolean;
+  onToggle: (id: number) => void;
   showDeals: boolean;
   deals?: number;
   advisorId?: number;
@@ -91,7 +96,8 @@ function PersonRow({
         ...profileTableCellStyle,
       }}
     >
-      <div style={{ minWidth: 0, paddingTop: 1, textAlign: "left" }}>
+      <div style={{ minWidth: 0, paddingTop: 1, textAlign: "left", display: "flex", alignItems: "center", gap: 8 }}>
+        <RowCheckbox id={person.individualId} label={person.name} selected={selected} onToggle={onToggle} />
         {person.individualId ? (
           <Link
             href={`/individual/${person.individualId}`}
@@ -205,6 +211,7 @@ export function AdvisorPeopleCard({
   advisorId,
 }: Props) {
   const [tab, setTab] = useState<Tab>("current");
+  const sel = useRowSelection(tab);
 
   const activeList = tab === "current" ? current : past;
   const showDeals = tab === "current" && dealCounts !== undefined;
@@ -239,6 +246,7 @@ export function AdvisorPeopleCard({
         ))}
       </div>
 
+      <RowSelectionBar entityType="individual" selected={sel.selected} onClear={sel.clear} />
       <ColHeader showDeals={showDeals} />
 
       <div style={{ flex: fillGridCell ? 1 : undefined, minHeight: 0 }}>
@@ -250,6 +258,8 @@ export function AdvisorPeopleCard({
               last={index === activeList.length - 1}
               showDeals={showDeals}
               advisorId={advisorId}
+              selected={person.individualId != null && sel.selected.has(Number(person.individualId))}
+              onToggle={sel.toggle}
               deals={person.individualId ? dealCounts?.[person.individualId] : undefined}
             />
           ))

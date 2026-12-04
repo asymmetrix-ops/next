@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { BuildingOfficeIcon } from "@heroicons/react/24/outline";
 import { resolveCompanyLogoSrc } from "@/lib/companyLogo";
 import { SEARCH_TABLE_STYLES } from "@/components/search/searchTableStyles";
@@ -13,6 +13,7 @@ import {
 import { AdvisedEntitiesList } from "@/components/advisors/AdvisedEntitiesList";
 import { SearchEntityIdentityCell } from "@/components/search/SearchEntityIdentityCell";
 import CompactPagination from "@/components/ui/CompactPagination";
+import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
 import { ADVISORS_API_BASE } from "@/lib/advisorsApiBase";
 import {
   advisorSearchPayloadToSearchParams,
@@ -106,6 +107,32 @@ function MostActiveSubTabNav({
   );
 }
 
+/** Row selection for a ranked table: follow / add the selected rows to a list. */
+function useRankedSelection(items: { id?: number | null }[]) {
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    setSelected(new Set());
+  }, [items]);
+  const pageIds = useMemo(
+    () => items.map((it) => Number(it.id)).filter((id) => id > 0),
+    [items]
+  );
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const toggle = useCallback((id: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const toggleAll = useCallback(() => {
+    setSelected(allSelected ? new Set() : new Set(pageIds));
+  }, [allSelected, pageIds]);
+  const clear = useCallback(() => setSelected(new Set()), []);
+  return { selected, allSelected, toggle, toggleAll, clear };
+}
+
 function MostActiveFullTable({
   items,
   accent,
@@ -133,6 +160,7 @@ function MostActiveFullTable({
   };
   const cls = accentMap[accent];
   const isInvestorTable = accent !== "blue";
+  const sel = useRankedSelection(items);
 
   if (items.length === 0) {
     return (
@@ -149,10 +177,25 @@ function MostActiveFullTable({
     <>
       <style>{SEARCH_TABLE_STYLES}</style>
       <div className="company-section company-section-embedded sector-most-active-section">
+        {sel.selected.size > 0 && (
+          <BulkPortfolioActionToolbar
+            entityType={isInvestorTable ? "investor" : "company"}
+            entityIds={Array.from(sel.selected)}
+            onClearSelection={sel.clear}
+          />
+        )}
         <div className="company-table-scroll">
           <table className="company-table">
             <thead>
               <tr>
+                <th className="w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all on this page"
+                    checked={sel.allSelected}
+                    onChange={sel.toggleAll}
+                  />
+                </th>
                 <th className="w-10">#</th>
                 <th>{columnOneLabel}</th>
                 <th style={{ minWidth: 80, textAlign: "center" }}>Deals</th>
@@ -173,6 +216,16 @@ function MostActiveFullTable({
                       if (it.id) window.location.href = linkUrl;
                     }}
                   >
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {it.id ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${it.name}`}
+                          checked={sel.selected.has(Number(it.id))}
+                          onChange={() => sel.toggle(Number(it.id))}
+                        />
+                      ) : null}
+                    </td>
                     <td className="text-slate-400">{i + 1}</td>
                     <td>
                       <SearchEntityIdentityCell
@@ -206,6 +259,7 @@ function MostActiveFullTable({
 }
 
 function AdvisorsFullTable({ items }: { items: AdvisorEntity[] }) {
+  const sel = useRankedSelection(items);
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -225,10 +279,25 @@ function AdvisorsFullTable({ items }: { items: AdvisorEntity[] }) {
       <style>{SEARCH_TABLE_STYLES}</style>
       <style>{SEARCH_MULTI_VALUE_STYLES}</style>
       <div className="company-section company-section-embedded sector-most-active-section">
+        {sel.selected.size > 0 && (
+          <BulkPortfolioActionToolbar
+            entityType="advisor"
+            entityIds={Array.from(sel.selected)}
+            onClearSelection={sel.clear}
+          />
+        )}
         <div className="company-table-scroll">
           <table className="company-table">
             <thead>
               <tr>
+                <th className="w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all on this page"
+                    checked={sel.allSelected}
+                    onChange={sel.toggleAll}
+                  />
+                </th>
                 <th className="w-10">#</th>
                 <th>Advisor Name</th>
                 <th>Country</th>
@@ -243,6 +312,16 @@ function AdvisorsFullTable({ items }: { items: AdvisorEntity[] }) {
                 const linkUrl = it.id ? `/advisor/${it.id}` : undefined;
                 return (
                   <tr key={`${it.name}-${i}`}>
+                    <td>
+                      {it.id ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${it.name}`}
+                          checked={sel.selected.has(Number(it.id))}
+                          onChange={() => sel.toggle(Number(it.id))}
+                        />
+                      ) : null}
+                    </td>
                     <td className="text-slate-400">{i + 1}</td>
                     <td>
                       <SearchEntityIdentityCell

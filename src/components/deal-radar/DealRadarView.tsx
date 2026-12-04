@@ -42,6 +42,9 @@ import {
   SEARCH_DASHBOARD_TITLE,
 } from "@/components/search/searchDashboardLayout";
 import { SearchTablePagination } from "@/components/search/SearchTablePagination";
+import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
+import { ListViewPortfolioBar } from "@/components/portfolio/ListViewPortfolioBar";
+import { collectAllEntityIds } from "@/lib/listExport/collectEntityIds";
 import { locationsService } from "@/lib/locationsService";
 import type { PrimarySector } from "@/components/companies/companiesFilterConfig";
 
@@ -691,6 +694,7 @@ export default function DealRadarView({
   );
   // Unticked sources. Resets to all ticked on reload (persistence unconfirmed).
   const [hiddenSources, setHiddenSources] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const hiddenKey = hiddenSources.join(",");
   const [statusBubbleId, setStatusBubbleId] = useState<number | null>(null);
   const [sort, setSort] = useState<{ key: SortKey | null; dir: SortDir }>({
@@ -818,6 +822,19 @@ export default function DealRadarView({
     },
     [preferredCurrencyId, fixedSectorId, hiddenSources]
   );
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [items]);
+
+  const toggleSelected = useCallback((id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
   // Filter-bar items -> API filters (labels back to ids where the endpoint filters by id)
   const barFilters = useMemo<DealRadarApiFilter[]>(() => {
@@ -1044,6 +1061,84 @@ export default function DealRadarView({
           </div>
         </div>
 
+        <div className="px-7">
+          <ListViewPortfolioBar
+            entityType="company"
+            entityPlural="Companies"
+            scope={fixedSectorId != null ? `deal-radar:sector-${fixedSectorId}` : "deal-radar"}
+            canKeepSynced={false}
+            filters={
+              {
+                filterBarState,
+                statusBubbleId,
+                hiddenSources,
+              } as unknown as Record<string, unknown>
+            }
+            hasFilters={
+              filterBarState.filters.length > 0 ||
+              filterBarState.searchText.trim() !== "" ||
+              statusBubbleId !== null ||
+              hiddenSources.length > 0
+            }
+            resultCount={pagination?.total_items ?? 0}
+            collectIds={(maxIds) =>
+              collectAllEntityIds(
+                async (pageNum) => {
+                  const token =
+                    typeof window !== "undefined"
+                      ? localStorage.getItem("asymmetrix_auth_token")
+                      : null;
+                  const url = buildDashboardUrl(
+                    (pageNum - 1) * PAGE_SIZE,
+                    debouncedSearch,
+                    statusBubbleId,
+                    barFilters,
+                    sort,
+                    preferredCurrencyId,
+                    fixedSectorId,
+                    hiddenSources
+                  );
+                  const res = await fetch(url.toString(), {
+                    headers: {
+                      "Content-Type": "application/json",
+                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    },
+                  });
+                  if (!res.ok) throw new Error(`Request failed: ${res.statusText}`);
+                  const data: DealRadarDashboardResponse = await res.json();
+                  return {
+                    items: data.items as unknown as Record<string, unknown>[],
+                    pageTotal: Math.max(1, data.pagination?.total_pages ?? 1),
+                    totalCount: data.pagination?.total_items ?? 0,
+                  };
+                },
+                (row) => Number(row.company_id) || 0,
+                PAGE_SIZE,
+                maxIds
+              )
+            }
+            onSelectAll={(ids) => setSelectedIds(new Set(ids))}
+            onApplySaved={(f) => {
+              const saved = f as {
+                filterBarState?: FilterBarState;
+                statusBubbleId?: number | null;
+                hiddenSources?: string[];
+              };
+              if (saved.filterBarState) setFilterBarState(saved.filterBarState);
+              setStatusBubbleId(saved.statusBubbleId ?? null);
+              setHiddenSources(saved.hiddenSources ?? []);
+              setPage(1);
+            }}
+          />
+          {selectedIds.size > 0 && (
+            <BulkPortfolioActionToolbar
+              entityType="company"
+              entityIds={Array.from(selectedIds)}
+              onClearSelection={() => setSelectedIds(new Set())}
+            />
+          )}
+        </div>
+
         <main className="flex-1 w-full px-7 py-4">
           {error ? (
             <div className="p-8 text-center">
@@ -1115,6 +1210,13 @@ export default function DealRadarView({
                                 }}
                               >
                                 <div className="company-table-entity-name-cell">
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Select ${item.name}`}
+                                    checked={selectedIds.has(item.company_id)}
+                                    onChange={() => toggleSelected(item.company_id)}
+                                    style={{ marginRight: 8, flexShrink: 0 }}
+                                  />
                                   <CompanyAvatar
                                     name={item.name}
                                     logo={item.logo}

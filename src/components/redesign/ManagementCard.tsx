@@ -15,6 +15,7 @@ import {
 } from "./primitives";
 import { isEmptyDisplayValue, normalizeEmptyDisplay } from "@/lib/emptyDisplay";
 import { LinkedInProfileButton } from "./LinkedInProfileButton";
+import { RowCheckbox, RowSelectionBar, useRowSelection } from "@/components/portfolio/RowSelection";
 
 export type ManagementPerson = {
   id?: number;
@@ -54,9 +55,13 @@ function ColHeader() {
 function PersonRow({
   person,
   last,
+  selected,
+  onToggle,
 }: {
   person: ManagementPerson;
   last: boolean;
+  selected: boolean;
+  onToggle: (id: number) => void;
 }) {
   return (
     <div
@@ -70,7 +75,8 @@ function PersonRow({
         ...profileTableCellStyle,
       }}
     >
-      <div style={{ minWidth: 0, paddingTop: 1, textAlign: "left" }}>
+      <div style={{ minWidth: 0, paddingTop: 1, textAlign: "left", display: "flex", alignItems: "center", gap: 8 }}>
+        <RowCheckbox id={person.individualId} label={person.name} selected={selected} onToggle={onToggle} />
         {person.individualId ? (
           <Link
             href={`/individual/${person.individualId}`}
@@ -156,6 +162,7 @@ export function ManagementCard({
   fillGridCell = false,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const sel = useRowSelection(current.length);
 
   const hasBoth = current.length > 0 && past.length > 0;
   const total = current.length + past.length;
@@ -182,6 +189,7 @@ export function ManagementCard({
       <LinkedH showArrow={false} right={headerRight || undefined}>
         Management
       </LinkedH>
+      <RowSelectionBar entityType="individual" selected={sel.selected} onClear={sel.clear} />
       <ColHeader />
       <div>
         {visible.map(({ person, section }, idx) => {
@@ -191,7 +199,12 @@ export function ManagementCard({
           return (
             <React.Fragment key={`${section}-${person.id ?? person.individualId ?? idx}`}>
               {showLabel && <SectionLabel label="Past" />}
-              <PersonRow person={person} last={isLastVisibleRow} />
+              <PersonRow
+                person={person}
+                last={isLastVisibleRow}
+                selected={person.individualId != null && sel.selected.has(Number(person.individualId))}
+                onToggle={sel.toggle}
+              />
             </React.Fragment>
           );
         })}

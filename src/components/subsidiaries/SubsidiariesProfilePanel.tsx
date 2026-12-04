@@ -1,5 +1,6 @@
 "use client";
 
+import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
 import React, { useMemo, useState } from "react";
 import type { CorporateEventsProfileTokens } from "@/components/corporate-events/CorporateEventsProfilePanel";
 import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
@@ -297,6 +298,14 @@ export const SubsidiariesProfilePanel: React.FC<SubsidiariesProfilePanelProps> =
     const { createClickableElement } = useRightClick();
 
     const [showAll, setShowAll] = useState(false);
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const toggleSelected = (id: number) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
 
     const subsidiaries = useMemo(
       () =>
@@ -325,6 +334,16 @@ export const SubsidiariesProfilePanel: React.FC<SubsidiariesProfilePanelProps> =
         <LinkedH showArrow={false} right={headerRight || undefined}>
           Current Subsidiaries
         </LinkedH>
+
+        {selected.size > 0 && (
+          <div style={{ padding: "8px 0" }}>
+            <BulkPortfolioActionToolbar
+              entityType="company"
+              entityIds={Array.from(selected)}
+              onClearSelection={() => setSelected(new Set())}
+            />
+          </div>
+        )}
 
         <div
           style={{
@@ -377,6 +396,13 @@ export const SubsidiariesProfilePanel: React.FC<SubsidiariesProfilePanelProps> =
                     textAlign: profileTableColAlign(0),
                   }}
                 >
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${subsidiary.name}`}
+                    checked={selected.has(subsidiary.id)}
+                    onChange={() => toggleSelected(subsidiary.id)}
+                    style={{ flexShrink: 0 }}
+                  />
                   <LogoLetter
                     name={subsidiary.name}
                     logo={subsidiary._linkedin_data_of_new_company?.linkedin_logo}

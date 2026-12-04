@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { RowCheckbox, RowSelectionBar, useRowSelection } from "@/components/portfolio/RowSelection";
 import Link from "next/link";
 import {
   LinkPanel,
@@ -82,10 +83,14 @@ function PersonRow({
   person,
   index,
   last,
+  selected,
+  onToggle,
 }: {
   person: InvestorTeamMember;
   index: number;
   last: boolean;
+  selected: boolean;
+  onToggle: (id: number) => void;
 }) {
   const roleTitle =
     person.roleTitle && !isEmptyDisplayValue(person.roleTitle)
@@ -105,7 +110,8 @@ function PersonRow({
       }}
     >
       <Avatar name={person.name} index={index} />
-      <div style={{ minWidth: 0, textAlign: "left" }}>
+      <div style={{ minWidth: 0, textAlign: "left", display: "flex", alignItems: "center", gap: 8 }}>
+        <RowCheckbox id={person.individualId} label={person.name} selected={selected} onToggle={onToggle} />
         {person.individualId ? (
           <Link
             href={`/individual/${person.individualId}`}
@@ -160,6 +166,7 @@ export function InvestorPeopleCard({
   fillGridCell = false,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const sel = useRowSelection(members.length);
 
   const visible = expanded ? members : members.slice(0, maxVisible);
   const headerRight = useMemo(() => {
@@ -174,6 +181,7 @@ export function InvestorPeopleCard({
         Investment Team
       </LinkedH>
 
+      <RowSelectionBar entityType="individual" selected={sel.selected} onClear={sel.clear} />
       <ColHeader />
 
       <div style={{ flex: fillGridCell ? 1 : undefined, minHeight: 0 }}>
@@ -184,6 +192,8 @@ export function InvestorPeopleCard({
               person={person}
               index={index}
               last={index === visible.length - 1}
+              selected={person.individualId != null && sel.selected.has(Number(person.individualId))}
+              onToggle={sel.toggle}
             />
           ))
         ) : (

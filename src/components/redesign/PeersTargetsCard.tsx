@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CompanyLogo from "@/components/investor/CompanyLogo";
+import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
 import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
 import { COUNTRY_FLAG_INLINE_SIZE_PX } from "@/lib/dealRadar";
 import {
@@ -71,7 +72,17 @@ function sectorHref(item: PeerTargetItem): string | null {
   return isPrimary ? `/sector/${id}` : `/sub-sector/${id}`;
 }
 
-function Row({ item, isLast }: { item: PeerTargetItem; isLast: boolean }) {
+function Row({
+  item,
+  isLast,
+  selected,
+  onToggle,
+}: {
+  item: PeerTargetItem;
+  isLast: boolean;
+  selected: boolean;
+  onToggle: (id: number) => void;
+}) {
   const hasLink = item.company_id != null && Number.isFinite(Number(item.company_id));
   const sectorLink = sectorHref(item);
   const nameStyle: React.CSSProperties = {
@@ -97,6 +108,15 @@ function Row({ item, isLast }: { item: PeerTargetItem; isLast: boolean }) {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        {hasLink ? (
+          <input
+            type="checkbox"
+            aria-label={`Select ${item.name}`}
+            checked={selected}
+            onChange={() => onToggle(Number(item.company_id))}
+            style={{ flexShrink: 0 }}
+          />
+        ) : null}
         <CompanyLogo logo={item.logo} name={item.name} size={28} borderRadius={6} />
         {hasLink ? (
           <Link href={`/company/${item.company_id}`} style={nameStyle}>
@@ -159,6 +179,17 @@ export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }:
   const [active, setActive] = useState<TabId>("peers");
   const [showAll, setShowAll] = useState<Record<TabId, boolean>>({ peers: false, targets: false });
   const [tipOpen, setTipOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    setSelected(new Set());
+  }, [active]);
+  const toggleSelected = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   useEffect(() => {
     if (tabs.length > 0 && !tabs.some((t) => t.id === active)) setActive(tabs[0].id);
@@ -230,6 +261,16 @@ export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }:
         )}
       </div>
 
+      {selected.size > 0 && (
+        <div style={{ padding: "8px 16px" }}>
+          <BulkPortfolioActionToolbar
+            entityType="company"
+            entityIds={Array.from(selected)}
+            onClearSelection={() => setSelected(new Set())}
+          />
+        </div>
+      )}
+
       <div style={{ overflowX: "auto" }}>
         <div style={{ minWidth: 560 }}>
           <div
@@ -252,6 +293,8 @@ export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }:
               key={`${item.company_id ?? "x"}-${item.name}-${i}`}
               item={item}
               isLast={i === rows.length - 1}
+              selected={item.company_id != null && selected.has(Number(item.company_id))}
+              onToggle={toggleSelected}
             />
           ))}
         </div>
