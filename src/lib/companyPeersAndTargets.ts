@@ -30,7 +30,7 @@ export type PeersAndTargetsResponse = {
   };
 };
 
-const BASE = "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au:develop";
+const BASE = "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au";
 
 export async function fetchCompanyPeersAndTargets(
   companyId: number,
