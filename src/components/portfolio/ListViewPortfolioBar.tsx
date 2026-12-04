@@ -52,12 +52,12 @@ type Props = {
 
 const SCOPE_KEY = "__scope";
 
-function scopeOf(filters: unknown): string | null {
+export function scopeOf(filters: unknown): string | null {
   const v = (filters as Record<string, unknown> | null | undefined)?.[SCOPE_KEY];
   return typeof v === "string" && v ? v : null;
 }
 
-function withoutScope(filters: Record<string, unknown>): Record<string, unknown> {
+export function withoutScope(filters: Record<string, unknown>): Record<string, unknown> {
   const { [SCOPE_KEY]: _scope, ...rest } = filters;
   void _scope;
   return rest;
@@ -123,10 +123,8 @@ export function ListViewPortfolioBar({
   onApplySavedRef.current = onApplySaved;
   const stashedRef = useRef<Record<string, unknown> | null | undefined>(undefined);
   useEffect(() => {
-    // Only the main list views consume "Open with these filters".
-    if (scope) return;
     if (stashedRef.current === undefined) {
-      stashedRef.current = takeStashedFilters(entityType);
+      stashedRef.current = takeStashedFilters(entityType, scope);
     }
     const stashed = stashedRef.current;
     if (!stashed) return;

@@ -2,6 +2,7 @@
 
 import "./list-summary.css";
 import { ListEntityTabs } from "@/components/portfolio/ListEntityTabs";
+import { SavedFiltersSection } from "@/components/portfolio/SavedFiltersSection";
 import { ListDetail } from "@/components/portfolio/summary/ListDetail";
 import type { ListSubTab } from "@/components/portfolio/summary/types";
 import { trackKeyAction } from "@/lib/tracking";
@@ -1075,6 +1076,7 @@ export default function MyPortfolioPage() {
         ) : (
           <>
             {followMoreSection}
+            <SavedFiltersSection />
         {/* Search Portfolio Section */}
         <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
