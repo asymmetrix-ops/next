@@ -15,6 +15,7 @@ import {
 } from "@/components/redesign/primitives";
 import type { AdvisorActiveMandate } from "@/types/advisor";
 import { getTransactionStatusTone, tagColourStyle } from "@/lib/tagColors";
+import { RowCheckbox, RowSelectionBar, useRowSelection } from "@/components/portfolio/RowSelection";
 
 type Props = {
   mandates: AdvisorActiveMandate[];
@@ -89,6 +90,7 @@ export function AdvisorActiveMandatesProfilePanel({
   fillGridCell,
 }: Props) {
   const count = mandates.length;
+  const sel = useRowSelection(count);
 
   return (
     <div
@@ -112,6 +114,8 @@ export function AdvisorActiveMandatesProfilePanel({
       >
         Active Mandates
       </LinkedH>
+
+      <RowSelectionBar entityType="company" selected={sel.selected} onClear={sel.clear} />
 
       <div
         style={{
@@ -196,6 +200,12 @@ export function AdvisorActiveMandatesProfilePanel({
                       minWidth: 0,
                     }}
                   >
+                    <RowCheckbox
+                      id={row.company_id}
+                      label={companyName}
+                      selected={sel.selected.has(Number(row.company_id))}
+                      onToggle={sel.toggle}
+                    />
                     <CompanyLogo name={companyName} logo={row.company_logo} />
                     <Link
                       href={`/company/${row.company_id}`}

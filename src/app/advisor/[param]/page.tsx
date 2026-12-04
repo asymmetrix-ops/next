@@ -813,6 +813,7 @@ export default function AdvisorProfilePage() {
                   variant="summary"
                   events={safeEvents}
                   totalCount={safeEvents.length}
+                  advisorId={advisorId}
                 />
               </LinkPanel>
             </div>

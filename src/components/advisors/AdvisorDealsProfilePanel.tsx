@@ -63,6 +63,8 @@ type Props = {
   onExportCsv?: () => void;
   exportingDeals?: boolean;
   pageSize?: number;
+  /** When set, the summary links to the full Corporate Events list (filters, Save filters, export) for this advisor. */
+  advisorId?: number;
 };
 
 const SUMMARY_ROW_GRID =
@@ -376,6 +378,7 @@ export function AdvisorDealsProfilePanel({
   onExportCsv,
   exportingDeals = false,
   pageSize = 3,
+  advisorId,
 }: Props) {
   const [showAll, setShowAll] = useState(false);
   const isSummary = variant === "summary";
@@ -829,6 +832,30 @@ export function AdvisorDealsProfilePanel({
           >
             {showAll ? "Show less" : "See more"}
           </button>
+        </div>
+      ) : null}
+
+      {isSummary && advisorId != null && advisorId > 0 && total > 0 ? (
+        <div
+          style={{
+            textAlign: "center",
+            padding: "0 0 14px",
+            marginTop: isSummary && total > pageSize ? -6 : 0,
+          }}
+        >
+          <Link
+            href={`/corporate-events?filter_advisor_ids=${advisorId}`}
+            prefetch={false}
+            style={{
+              color: T.azure,
+              fontSize: "12.5px",
+              fontWeight: 500,
+              fontFamily: T.sans,
+              textDecoration: "underline",
+            }}
+          >
+            Open all {total} deal{total === 1 ? "" : "s"} with filters, saved filters and export
+          </Link>
         </div>
       ) : null}
 

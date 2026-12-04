@@ -315,17 +315,26 @@ export function applyCorporateEventsUrlScope(
   const newCompanyId = parseScopedNewCompanyIdFromQuery(params);
   const individualId = parsePositiveScopedId(params.get("individual_id"));
   const investorId = parsePositiveScopedId(params.get("investor_id"));
+  const advisorIds = parseEntityIdListParam(params, "filter_advisor_ids");
 
   if (
     newCompanyId == null &&
     individualId == null &&
-    investorId == null
+    investorId == null &&
+    advisorIds.length === 0
   ) {
     return filters;
   }
 
   return {
     ...filters,
+    ...(advisorIds.length > 0
+      ? {
+          filter_advisor_ids: Array.from(
+            new Set([...(filters.filter_advisor_ids ?? []), ...advisorIds])
+          ),
+        }
+      : {}),
     ...(newCompanyId != null ? { new_company_id: newCompanyId } : {}),
     ...(individualId != null ? { individual_id: individualId } : {}),
     ...(investorId != null ? { investor_id: investorId } : {}),
