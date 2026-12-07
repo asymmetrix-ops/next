@@ -57,6 +57,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Only check for token, since user data might not be available
         if (token) {
+          // Sessions started before the server-side gate may lack the cookie.
+          authService.ensureAuthCookie();
           setIsAuthenticated(true);
           setUser(userData || { id: "user", email: "user@example.com" });
           const t = getTrialInfo(token, userData);

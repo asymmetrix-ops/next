@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { decodeJwt } from "jose";
 import {
   CONTRIBUTOR_COMPANY_HEADER,
   CONTRIBUTOR_SESSION_COOKIE,
@@ -16,11 +17,79 @@ import {
 const COMPANY_PAGE = /^\/contributor-crm\/(\d+)\/?$/;
 const ACCESS_ERROR = "/contributor-crm/link-expired";
 
+/**
+ * The whole platform sits behind the auth token. The token is mirrored into the
+ * `asymmetrix_auth_token` cookie at sign-in, so without it we send the visitor to
+ * /login before any page renders. Only the pages below stay open.
+ */
+const AUTH_COOKIE = "asymmetrix_auth_token";
+const PUBLIC_EXACT = new Set([
+  "/",
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/confirm-device",
+  "/access-denied",
+  "/trial-expired",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+]);
+const PUBLIC_PREFIXES = [
+  "/about-us",
+  "/contact-us",
+  "/press-releases",
+  "/privacy-policy",
+  "/terms-and-conditions",
+  "/auth/", // SSO callbacks
+  "/mcp-guest", // own request/OTP flow
+  "/contributor-crm", // own signed-link protection below
+  "/events/london-2026",
+  "/landing-test-version1",
+  "/api/", // route handlers check their own auth
+  "/_next/",
+  "/icons/",
+  "/images/",
+  "/client_logos/",
+];
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_EXACT.has(pathname)) return true;
+  if (/\.[a-zA-Z0-9]+$/.test(pathname)) return true; // static files
+  return PUBLIC_PREFIXES.some(
+    (p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p.endsWith("/") ? p : `${p}/`)
+  );
+}
+
+function hasLiveToken(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const token = decodeURIComponent(raw).trim();
+  if (!token || token === "undefined" || token === "null") return false;
+  try {
+    const { exp } = decodeJwt(token);
+    if (typeof exp === "number" && exp * 1000 < Date.now()) return false;
+  } catch {
+    // Not a readable JWT: presence is enough, the API still validates it.
+  }
+  return true;
+}
+
 export async function middleware(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+
+  if (
+    !pathname.startsWith("/contributor-crm") &&
+    !isPublicPath(pathname) &&
+    !hasLiveToken(request.cookies.get(AUTH_COOKIE)?.value)
+  ) {
+    const login = new URL("/login", request.url);
+    login.searchParams.set("redirect", pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
+
   const secret = process.env.CONTRIBUTOR_LINK_SECRET;
   if (!secret) return NextResponse.next();
 
-  const { pathname, searchParams } = request.nextUrl;
   const session = await verifyContributorToken(
     request.cookies.get(CONTRIBUTOR_SESSION_COOKIE)?.value,
     secret
@@ -80,5 +149,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/contributor-crm/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
