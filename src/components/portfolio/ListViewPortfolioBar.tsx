@@ -578,6 +578,7 @@ export function ListViewPortfolioBar({
           filters: stripNonFilterKeys(filters ?? {}),
         }}
         canKeepSynced={(canKeepSynced ?? entityType === "company") && hasFilters}
+        hasFilters={hasFilters}
       />
       )}
     </>

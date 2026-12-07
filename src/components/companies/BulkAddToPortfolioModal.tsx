@@ -37,6 +37,8 @@ type BulkAddToPortfolioModalProps = {
    */
   /** Show "Keep this list updated" (the filters are sent once, with the list). */
   canKeepSynced?: boolean;
+  /** True when the results come from applied filters: a new list then always saves them. */
+  hasFilters?: boolean;
   onComplete?: () => void;
 };
 
@@ -61,6 +63,7 @@ export function BulkAddToPortfolioModal({
   savedFilterId,
   filtersSource,
   canKeepSynced,
+  hasFilters,
   onComplete,
 }: BulkAddToPortfolioModalProps) {
   const fetchPortfolio = usePortfolioStore((s) => s.fetchPortfolio);
@@ -184,9 +187,15 @@ export function BulkAddToPortfolioModal({
         action.mode === "new_list" &&
         Boolean(canKeepSynced) &&
         Boolean(filtersSource);
-      // Smart list: save the filters first, then link the list to that saved filter.
+      // A new list built from filtered results always saves those filters first and links to them
+      // (keep_synced only when the user keeps the checkbox on).
+      const capturesFilters =
+        action.mode === "new_list" &&
+        Boolean(resolveEntityIds) &&
+        Boolean(filtersSource) &&
+        (hasFilters ?? true);
       let linkedFilterId = savedFilterId ?? null;
-      if (wantsSync && filtersSource) {
+      if (capturesFilters && filtersSource) {
         const savedFilter = await createSavedFilter({
           entityType,
           name:
