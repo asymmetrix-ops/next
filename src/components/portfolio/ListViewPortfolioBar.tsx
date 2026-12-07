@@ -19,6 +19,10 @@ import {
 } from "@/lib/savedFilters";
 import { takeStashedFilters } from "@/lib/openListFilters";
 import {
+  clearListFilterContext,
+  setListFilterContext,
+} from "@/lib/listFilterContext";
+import {
   stripNonFilterKeys,
   suggestSavedFilterName,
 } from "@/lib/savedFilterUtils";
@@ -134,6 +138,21 @@ export function ListViewPortfolioBar({
     }, 600);
     return () => window.clearTimeout(timer);
   }, [entityType, scope]);
+
+  // Let the row-selection toolbar on this page know which filters the results come from.
+  const filtersKey = JSON.stringify(stripNonFilterKeys(filters ?? {}));
+  const keepSyncedAllowed = (canKeepSynced ?? entityType === "company") && hasFilters;
+  useEffect(() => {
+    setListFilterContext({
+      entityType,
+      entityPlural,
+      filters: JSON.parse(filtersKey) as Record<string, unknown>,
+      hasFilters,
+      resultCount,
+      canKeepSynced: keepSyncedAllowed,
+    });
+  }, [entityType, entityPlural, filtersKey, hasFilters, resultCount, keepSyncedAllowed]);
+  useEffect(() => () => clearListFilterContext(entityType), [entityType]);
 
   const visible = useMemo(() => {
     const q = query.toLowerCase().trim();

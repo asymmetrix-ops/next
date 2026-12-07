@@ -9,6 +9,9 @@ import {
 } from "@/lib/bulkPortfolioAdd";
 import type { PortfolioEntityType } from "@/lib/portfolioEntity";
 import { fetchUserListsFromXano } from "@/lib/userLists";
+import { useListFilterContext } from "@/lib/listFilterContext";
+import { createSavedFilter } from "@/lib/savedFilters";
+import { suggestSavedFilterName } from "@/lib/savedFilterUtils";
 import { usePortfolioStore } from "@/store/portfolioStore";
 import { SearchExportMenu } from "@/components/search/SearchExportMenu";
 import type { ListExportMode } from "@/lib/listExport/types";
@@ -69,6 +72,16 @@ export function BulkPortfolioActionToolbar({
   const [newListName, setNewListName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState<BulkProgress | null>(null);
+  const [keepSynced, setKeepSynced] = useState(true);
+
+  // Every result of the active filters selected: the list can be built from those filters.
+  const filterCtx = useListFilterContext(entityType);
+  const fromAllResults = Boolean(
+    filterCtx &&
+      filterCtx.hasFilters &&
+      filterCtx.resultCount > 0 &&
+      count >= filterCtx.resultCount
+  );
 
   const loadLists = useCallback(() => {
     setListsLoading(true);
@@ -102,11 +115,30 @@ export function BulkPortfolioActionToolbar({
     setProgress({ total: 0, done: 0, success: 0, failed: 0 });
 
     try {
+      // A list made from all results of applied filters saves them first and links to them.
+      let options: Parameters<typeof bulkAddEntitiesToPortfolio>[4];
+      if (action.mode === "new_list" && fromAllResults && filterCtx) {
+        const savedFilter = await createSavedFilter({
+          entityType,
+          name:
+            suggestSavedFilterName(filterCtx.entityPlural, filterCtx.filters) ||
+            action.name,
+          filters: filterCtx.filters,
+          source: "list",
+        });
+        if (!savedFilter?.id) throw new Error("Could not save the filters for this list.");
+        options = {
+          savedFilterId: savedFilter.id,
+          keepSynced: keepSynced && filterCtx.canKeepSynced,
+          source: { name: savedFilter.name, savedFilterId: savedFilter.id, filters: filterCtx.filters },
+        };
+      }
       const result = await bulkAddEntitiesToPortfolio(
         entityType,
         entityIds,
         action,
-        setProgress
+        setProgress,
+        options
       );
       await fetchPortfolio();
 
@@ -238,6 +270,17 @@ export function BulkPortfolioActionToolbar({
           >
             Create &amp; add
           </button>
+          {fromAllResults && filterCtx?.canKeepSynced && (
+            <label className="search-bulk-action-toolbar-label" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={keepSynced}
+                onChange={(e) => setKeepSynced(e.target.checked)}
+                disabled={submitting}
+              />
+              Keep this list updated
+            </label>
+          )}
         </div>
 
           </>
