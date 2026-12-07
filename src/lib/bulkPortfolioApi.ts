@@ -130,8 +130,10 @@ export async function bulkCreateListWithEntities(
     entity_type: input.entityType,
     entity_ids: first,
     ...(input.savedFilterId ? { saved_filter_id: input.savedFilterId } : {}),
-    ...(input.keepSynced ? { keep_synced: true } : {}),
-    ...(input.keepSynced && input.filters ? { filters: input.filters } : {}),
+    ...(input.keepSynced ? { keep_synced: true, notify: true } : {}),
+    ...(input.keepSynced && !input.savedFilterId && input.filters
+      ? { filters: input.filters }
+      : {}),
     ...toSourcePayload(source),
   })) as Record<string, unknown> | null;
 

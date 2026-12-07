@@ -9,6 +9,7 @@ import {
 } from "@/lib/bulkPortfolioAdd";
 import type { PortfolioEntityType } from "@/lib/portfolioEntity";
 import { fetchUserListsFromXano } from "@/lib/userLists";
+import { createSavedFilter } from "@/lib/savedFilters";
 import { usePortfolioStore } from "@/store/portfolioStore";
 
 type ListOption = { id: number; label: string };
@@ -86,7 +87,8 @@ export function BulkAddToPortfolioModal({
     setProgress(null);
     setSubmitting(false);
     setConfirmLarge(false);
-    setKeepSynced(false);
+    // A list built from the current filters is a smart list unless the user opts out.
+    setKeepSynced(Boolean(canKeepSynced && resolveEntityIds && filtersSource));
 
     setListsLoading(true);
     fetchUserListsFromXano()
@@ -182,8 +184,20 @@ export function BulkAddToPortfolioModal({
         action.mode === "new_list" &&
         Boolean(canKeepSynced) &&
         Boolean(filtersSource);
-      // A synced list gets its own copy of the filters from the server; otherwise no link.
-      const linkedFilterId = wantsSync ? null : savedFilterId ?? null;
+      // Smart list: save the filters first, then link the list to that saved filter.
+      let linkedFilterId = savedFilterId ?? null;
+      if (wantsSync && filtersSource) {
+        const savedFilter = await createSavedFilter({
+          entityType,
+          name:
+            filtersSource.name?.trim() ||
+            (action.mode === "new_list" ? action.name : plural),
+          filters: filtersSource.filters,
+          source: "list",
+        });
+        if (!savedFilter?.id) throw new Error("Could not save the filters for this list.");
+        linkedFilterId = savedFilter.id;
+      }
       const result = await bulkAddEntitiesToPortfolio(
         entityType,
         ids,
@@ -192,7 +206,7 @@ export function BulkAddToPortfolioModal({
         {
           savedFilterId: linkedFilterId,
           keepSynced: wantsSync,
-          filters: wantsSync ? filtersSource?.filters : undefined,
+          filters: undefined,
           source:
             resolveEntityIds && filtersSource
               ? {

@@ -23,11 +23,14 @@ export async function createSavedFilter(input: {
   entityType: PortfolioEntityType;
   name: string;
   filters: unknown;
+  /** "list" marks a filter captured for a smart list (not one the user saved by hand). */
+  source?: "list";
 }): Promise<SavedFilter> {
   return (await xanoRequest("/saved_filters", "POST", {
     entity_type: input.entityType,
     name: input.name.trim(),
     filters: input.filters,
+    ...(input.source ? { source: input.source } : {}),
   })) as SavedFilter;
 }
 
