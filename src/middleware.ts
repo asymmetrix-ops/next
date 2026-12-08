@@ -45,6 +45,7 @@ const PUBLIC_PREFIXES = [
   "/mcp-guest", // own request/OTP flow
   "/contributor-crm", // own signed-link protection below
   "/events/london-2026",
+  "/events/new-york-2027",
   "/landing-test-version1",
   "/api/", // route handlers check their own auth
   "/_next/",
