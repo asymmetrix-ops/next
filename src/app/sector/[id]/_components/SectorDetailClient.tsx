@@ -15,6 +15,7 @@ import { TransactionCompsView } from "@/components/transaction-comps/Transaction
 import { useHasTransactionComps } from "@/components/transaction-comps/useHasTransactionComps";
 import { fetchTransactionCompsServer } from "@/app/transaction-comps/actions";
 import { MultipleBasisTag } from "@/components/transaction-comps/MultipleBasisTag";
+import { SourceLinks, SourceTag } from "@/components/transaction-comps/CompTags";
 import {
   DEFAULT_TRANSACTION_COMPS_QUERY,
   type MultipleBasis,
@@ -1102,6 +1103,12 @@ function RecentTransactionCompsCard({ sectorId }: { sectorId: number }) {
                           <div style={{ fontSize: 12, color: MUTED_SOFT, marginTop: 2 }}>
                             {[r.deal_date, acquirer && `to ${acquirer}`].filter(Boolean).join(" · ")}
                           </div>
+                          {(r.source_tag || r.source_urls?.length) ? (
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                              <SourceTag source_tag={r.source_tag} />
+                              <SourceLinks source_urls={r.source_urls} />
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     </td>
