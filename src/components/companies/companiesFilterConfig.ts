@@ -1,4 +1,5 @@
 import type { FilterCategory, FilterDef } from "@/components/companies/CompaniesFilterBar";
+import { MOAT_SCORE_FILTER_OPTIONS } from "@/lib/companyDataType";
 import {
   buildColumnLinkedFilterDefs,
   EXTRA_FILTER_DEFS,
@@ -104,6 +105,7 @@ export function buildCompaniesFilterDefs({
     secondary_sector: { options: secondarySectors.map((s) => s.sector_name) },
     ownership: { options: ownershipTypes.map((o) => o.ownership) },
     product_type: { options: PRODUCT_TYPES },
+    moat_score: { options: MOAT_SCORE_FILTER_OPTIONS },
     revenue_model: { options: REVENUE_MODELS },
     data_collection_method: { options: DATA_COLLECTION_METHODS },
     transaction: {

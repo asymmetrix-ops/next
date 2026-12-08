@@ -340,6 +340,8 @@ export interface CompanySearchPayload {
   /** Top-level date-added range — handled by Xano, not filters_sql. */
   created_at_from?: string;
   created_at_to?: string;
+  /** Moat score filter ("High" | "Medium" | "Low"), any-of — top-level param, not filters_sql. */
+  moat_scores?: string[];
   /** Restrict results to specific company IDs (e.g. exporting a row selection). AND'd with filters_sql. */
   company_ids?: number[];
   /** Investor profile portfolio tab — enables default Current/Past sort and holding_period_* hydration. */

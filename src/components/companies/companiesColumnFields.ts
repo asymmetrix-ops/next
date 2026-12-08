@@ -76,6 +76,7 @@ export const COMPANY_COLUMN_FIELD_ALIASES: Record<string, readonly string[]> = {
   rev_per_employee: ["rev_per_employee", "Revenue_per_employee"],
   financial_year: ["financial_year", "Financial_Year"],
   has_mcp: ["has_mcp"],
+  moat_score: ["moat_score"],
   investment_status: ["holding_period_status", "investment_status"],
   holding_period_display: ["holding_period_display"],
 };

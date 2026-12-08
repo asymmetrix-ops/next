@@ -209,6 +209,13 @@ export const COMPANIES_COLUMN_CATEGORIES: CompanyColumnCategory[] = [
         defaultVisible: false,
       },
       {
+        id: "moat_score",
+        columnKey: "moat_score",
+        label: "Moat score",
+        type: "text",
+        defaultVisible: false,
+      },
+      {
         id: "created_at",
         columnKey: "created_at",
         label: "Date Added",

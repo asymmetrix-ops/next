@@ -95,7 +95,11 @@ export const PORTFOLIO_INVESTMENT_STATUS_CATEGORY: CompanyColumnCategory = {
 export const PORTFOLIO_COLUMN_CATEGORIES: CompanyColumnCategory[] = [
   ...COMPANIES_COLUMN_CATEGORIES.slice(0, 1),
   PORTFOLIO_INVESTMENT_STATUS_CATEGORY,
-  ...COMPANIES_COLUMN_CATEGORIES.slice(1),
+  // Moat score is not supported by the portfolio endpoint.
+  ...COMPANIES_COLUMN_CATEGORIES.slice(1).map((category) => ({
+    ...category,
+    columns: category.columns.filter((c) => c.columnKey !== "moat_score"),
+  })),
 ];
 
 export const PORTFOLIO_TABLE_COLUMN = {

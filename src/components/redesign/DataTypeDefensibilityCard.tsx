@@ -3,11 +3,8 @@
 import React from "react";
 import { LinkPanel, T, descriptionBodyStyle } from "./primitives";
 import { AIRiskCard, type AIRiskCardProps } from "./AIRiskCard";
-import {
-  type DataTypeCard,
-  DATA_TYPE_BADGE_FALLBACK_COLOR,
-  dataTypeBadgeBackground,
-} from "@/lib/companyDataType";
+import { type DataTypeCard } from "@/lib/companyDataType";
+import { DefensibilityTag } from "./DefensibilityTag";
 
 type Props = {
   dataType: DataTypeCard;
@@ -43,8 +40,6 @@ function DataTypeInfoIcon({ title }: { title: string }) {
 }
 
 function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) {
-  const badgeColor = dataType.color?.trim() || DATA_TYPE_BADGE_FALLBACK_COLOR;
-  const badgeBg = dataTypeBadgeBackground(dataType.color);
   const showSummaryLink = Boolean(dataType.summary);
 
   return (
@@ -92,35 +87,16 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
           ) : null}
         </div>
 
-        <span
+        <DefensibilityTag
+          defensibility={dataType.defensibility}
+          color={dataType.color}
           style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
             flexShrink: 0,
-            padding: "4px 8px",
-            borderRadius: 6,
-            background: badgeBg,
-            fontFamily: T.sans,
-            fontSize: 11,
-            fontWeight: 600,
-            color: T.body,
-            lineHeight: 1.3,
             maxWidth: "48%",
             textAlign: "right",
+            whiteSpace: "normal",
           }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: 2,
-              background: badgeColor,
-              flexShrink: 0,
-            }}
-          />
-          {dataType.defensibility} defensibility
-        </span>
+        />
       </div>
 
       {showSummaryLink ? (
@@ -156,7 +132,6 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
 export function DataTypeDefensibilityCard({
   dataType,
   aiRisk,
-  fillGridCell = false,
 }: Props) {
   const hasDataType = dataType != null;
   const hasAi = Boolean(aiRisk?.axes && aiRisk.axes.length > 0);

@@ -9,6 +9,8 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { MCP_GUEST_CONVERSION_PATH } from "@/lib/mcpGuest";
+import { DefensibilityTag } from "@/components/redesign/DefensibilityTag";
+import { normalizeDefensibility } from "@/lib/companyDataType";
 import { McpGuestSalesConversionModal } from "@/components/mcp-guest/McpGuestSalesConversionPanel";
 import { FollowedOnlyEmptyState } from "@/components/FollowedOnlyEmptyState";
 import { InlineFollowButton } from "@/components/InlineFollowButton";
@@ -41,6 +43,7 @@ import {
   getColumnSortKind,
   getCompanyServerSortColumn,
   getCompanyServerSortDefaultDirection,
+  SERVER_ONLY_SORT_COLUMNS,
   getCompanyUiColumnForServerSortColumn,
   getSortValueForColumn,
 } from "@/components/companies/companiesTableSort";
@@ -660,6 +663,17 @@ const COMPANY_COLUMN_GROUPS: Array<{ group: string; cols: CompanyColumnDefinitio
           return "-";
         },
       },
+      {
+        key: "moat_score",
+        label: "Moat score",
+        group: "Overview",
+        minWidth: 190,
+        render: (company) => {
+          const raw = readCompanyValue(company, [...getFieldAliasesForColumn("moat_score")]);
+          if (typeof raw !== "string" || !normalizeDefensibility(raw)) return "-";
+          return <DefensibilityTag defensibility={raw} />;
+        },
+      },
       makeTextColumn("created_at", "Date Added", "Overview", {
         minWidth: 120,
       }),
@@ -1193,6 +1207,15 @@ export const CompanySection = ({
       return merged;
     });
   }, [filterPinnedColumnKeys]);
+  // Moat score filter active but column hidden → add it at the far right.
+  // It stays when the filter is cleared.
+  const moatFilterActive = (currentFilters?.moat_scores?.length ?? 0) > 0;
+  useEffect(() => {
+    if (portfolioMode || !moatFilterActive) return;
+    setSelectedColumnKeys((current) =>
+      current.includes("moat_score") ? current : [...current, "moat_score"]
+    );
+  }, [moatFilterActive, portfolioMode]);
   const [headerDragKey, setHeaderDragKey] = useState<string | null>(null);
   const [headerDragOverKey, setHeaderDragOverKey] = useState<string | null>(null);
   const headerDidDragRef = useRef(false);
@@ -1426,7 +1449,20 @@ export const CompanySection = ({
 
 
   const handleSortColumn = useCallback((columnKey: string) => {
-    if (portfolioMode) {
+    const serverOnly = SERVER_ONLY_SORT_COLUMNS.has(columnKey);
+    const leavingServerSort =
+      !portfolioMode &&
+      !serverOnly &&
+      SERVER_ONLY_SORT_COLUMNS.has(currentFilters?.sort_column ?? "");
+    if (leavingServerSort) {
+      // Drop the API sort; the new column is sorted client-side within the page.
+      void fetchCompanies(1, {
+        ...(currentFilters ?? createDefaultFilters()),
+        sort_column: null,
+        sort_direction: null,
+      });
+    }
+    if (portfolioMode || serverOnly) {
       const apiColumn = getCompanyServerSortColumn(columnKey);
       if (!apiColumn) return;
 
@@ -1437,6 +1473,7 @@ export const CompanySection = ({
             : "asc"
           : getCompanyServerSortDefaultDirection(columnKey);
 
+      if (serverOnly) onUserSort?.();
       setSortState({ key: columnKey, dir: nextDirection });
       void fetchCompanies(1, {
         ...(currentFilters ?? createDefaultFilters()),
@@ -1459,6 +1496,9 @@ export const CompanySection = ({
     if (!sortState || !getColumnSortKind(sortState.key)) {
       return companies;
     }
+    if (SERVER_ONLY_SORT_COLUMNS.has(sortState.key)) {
+      return companies;
+    }
     const { key, dir } = sortState;
     return [...companies].sort((companyA, companyB) => {
       const rowA = companyA as unknown as Record<string, unknown>;
@@ -1472,8 +1512,9 @@ export const CompanySection = ({
   }, [companies, portfolioMode, sortState]);
 
   useEffect(() => {
-    if (!portfolioMode) return;
     const apiColumn = currentFilters?.sort_column;
+    // Outside portfolio mode only server-only sorts (Moat score) come from the API.
+    if (!portfolioMode && !SERVER_ONLY_SORT_COLUMNS.has(apiColumn ?? "")) return;
     if (!apiColumn) {
       setSortState(null);
       return;

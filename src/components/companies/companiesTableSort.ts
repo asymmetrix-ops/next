@@ -59,6 +59,8 @@ export const COLUMN_SORT_KIND: Record<string, ColumnSortKind | null> = {
   rev_per_employee: "number",
   financial_year: "number",
   has_mcp: "number",
+  // Sorted server-side only (High → Medium → Low, empty last) — never re-ordered on the client.
+  moat_score: "text",
   investment_status: NOT_SORTABLE,
   // Sortable server-side only (Portfolio tab) — see HOLDING_PERIOD_SERVER_SORT_COLUMN below.
   holding_period_display: "number",
@@ -97,9 +99,14 @@ export function getCompanyUiColumnForServerSortColumn(
   return COMPANY_SERVER_SORT_COLUMNS.has(apiColumn) ? apiColumn : null;
 }
 
+/** Columns sorted by the API in every table mode (the client never reorders them). */
+export const SERVER_ONLY_SORT_COLUMNS = new Set<string>(["moat_score"]);
+
 export function getCompanyServerSortDefaultDirection(
   columnKey: string
 ): "asc" | "desc" {
+  // First click shows High defensibility first.
+  if (columnKey === "moat_score") return "desc";
   const kind = getColumnSortKind(columnKey);
   return kind === "text" ? "asc" : "desc";
 }

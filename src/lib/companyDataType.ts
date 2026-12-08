@@ -11,11 +11,11 @@ export type DataTypeCard = {
 
 const DEFENSIBILITY_LEVELS: DataTypeDefensibility[] = ["High", "Medium", "Low"];
 
-function normalizeDefensibility(
+export function normalizeDefensibility(
   value: unknown
 ): DataTypeDefensibility | null {
   if (typeof value !== "string") return null;
-  const trimmed = value.trim();
+  const trimmed = value.trim().replace(/\s+defensibility$/i, "");
   const hit = DEFENSIBILITY_LEVELS.find(
     (d) => d.toLowerCase() === trimmed.toLowerCase()
   );
@@ -49,6 +49,29 @@ export function parseCompanyDataType(raw: unknown): DataTypeCard {
     color: optionalString(o.color),
     summary: optionalString(o.summary),
   };
+}
+
+/** Default tag colours when no colour comes from the API (table column). */
+export const DEFENSIBILITY_TAG_COLORS: Record<DataTypeDefensibility, string> = {
+  High: "#2E9E6B",
+  Medium: "#D9A400",
+  Low: "#D1523F",
+};
+
+/** Filter options for the Moat score filter (full labels as shown in the tag). */
+export const MOAT_SCORE_FILTER_OPTIONS = DEFENSIBILITY_LEVELS.map(
+  (d) => `${d} defensibility`
+);
+
+/** Short values ("High") sent as `moat_scores`; drops anything off the fixed list. */
+export function toMoatScoreParams(values: unknown): DataTypeDefensibility[] {
+  if (!Array.isArray(values)) return [];
+  const out: DataTypeDefensibility[] = [];
+  for (const v of values) {
+    const level = normalizeDefensibility(v);
+    if (level && !out.includes(level)) out.push(level);
+  }
+  return out;
 }
 
 export const DATA_TYPE_BADGE_FALLBACK_COLOR = "rgb(var(--palette-text-gray-400))";

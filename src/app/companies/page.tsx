@@ -288,6 +288,17 @@ function CompaniesPageInner() {
       if (isMcpGuest) return;
       setIsPortfolioOnlyFilter(Boolean(portfolioOnly));
       const urlSort = urlSortRef.current;
+      // Keep an active Moat score sort when filters change (server-side sort).
+      if (
+        !listFilters.sort_column &&
+        currentFilters?.sort_column === "moat_score"
+      ) {
+        listFilters = {
+          ...listFilters,
+          sort_column: currentFilters.sort_column,
+          sort_direction: currentFilters.sort_direction,
+        };
+      }
       fetchCompanies(
         1,
         urlSort && !listFilters.sort_column
@@ -300,7 +311,7 @@ function CompaniesPageInner() {
         countsFilters
       );
     },
-    [fetchCompanies, isMcpGuest]
+    [fetchCompanies, isMcpGuest, currentFilters]
   );
 
   const [filterPinnedColumnKeys, setFilterPinnedColumnKeys] = useState<string[]>(

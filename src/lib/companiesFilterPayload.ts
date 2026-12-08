@@ -15,6 +15,7 @@ import {
   type FilterOperator,
 } from "@/lib/filterBuilder";
 import { DEFAULT_PLATFORM_CURRENCY_ID } from "@/lib/platformCurrency";
+import { toMoatScoreParams } from "@/lib/companyDataType";
 
 export const COMPANIES_API_BASE =
   "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au:develop";
@@ -46,6 +47,13 @@ function hasDateRangeValue(
   return Boolean(rv.from?.trim() || rv.to?.trim());
 }
 
+function pickMoatScores(
+  source: Pick<CompanySearchPayload, "moat_scores">
+): Pick<CompanySearchPayload, "moat_scores"> {
+  const values = toMoatScoreParams(source.moat_scores);
+  return values.length > 0 ? { moat_scores: values } : {};
+}
+
 function pickCompanyDateAddedParams(
   source: Pick<CompanySearchPayload, "created_at_from" | "created_at_to">
 ): Pick<CompanySearchPayload, "created_at_from" | "created_at_to"> {
@@ -57,6 +65,12 @@ function pickCompanyDateAddedParams(
       ? { created_at_to: source.created_at_to.trim() }
       : {}),
   };
+}
+
+function extractMoatScores(state: FilterBarState): { moat_scores?: string[] } {
+  const item = state.filters.find((f) => f.id === "moat_score");
+  const values = toMoatScoreParams(item?.value);
+  return values.length > 0 ? { moat_scores: values } : {};
 }
 
 function extractCreatedAtRange(state: FilterBarState): {
@@ -109,6 +123,7 @@ export function normalizeCompanySearchPayload(
     preferred_currency_id:
       filters.preferred_currency_id ?? DEFAULT_PLATFORM_CURRENCY_ID,
     ...pickCompanyDateAddedParams(filters),
+    ...pickMoatScores(filters),
   };
 }
 
@@ -666,6 +681,7 @@ export function buildCompaniesSearchPayload(args: {
     has_financial_filters,
     has_year_filter,
     ...createdAtRange,
+    ...extractMoatScores(state),
   };
 }
 
@@ -693,6 +709,10 @@ function appendSharedCompanyFilterParams(
   if (payload.created_at_to?.trim()) {
     params.append("created_at_to", payload.created_at_to.trim());
   }
+
+  toMoatScoreParams(payload.moat_scores).forEach((score) => {
+    params.append("moat_scores[]", score);
+  });
 
   params.append("company_ids", JSON.stringify(payload.company_ids ?? []));
 
