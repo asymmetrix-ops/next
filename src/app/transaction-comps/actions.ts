@@ -28,6 +28,7 @@ function buildParams(q: TransactionCompsQuery): URLSearchParams {
   }
   if (q.dealDateFrom) params.set("deal_date_from", q.dealDateFrom);
   if (q.dealDateTo) params.set("deal_date_to", q.dealDateTo);
+  if (q.source === "Public" || q.source === "Proprietary") params.set("source", q.source);
   const lists: [string, (string | number)[]][] = [
     ["sector_ids", q.sectorIds],
     ["secondary_sector_ids", q.secondarySectorIds],
@@ -35,6 +36,7 @@ function buildParams(q: TransactionCompsQuery): URLSearchParams {
     ["ownership_ids", q.ownershipIds],
     ["deal_types", q.dealTypes],
     ["ev_source_types", q.evSourceTypes],
+    ["deal_terms", q.dealTerms],
     ["acquirer_ids", q.acquirerIds],
     ["ce_ids", q.ceIds],
     ["ids", q.ids],

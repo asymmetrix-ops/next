@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { MultipleBasisTag } from "@/components/transaction-comps/MultipleBasisTag";
+import { DealTermsTags, SourceLinks, SourceTag } from "@/components/transaction-comps/CompTags";
 import type {
   CorporateEventTransactionComp,
   MultipleBasis,
@@ -26,7 +27,17 @@ function metricRows(r: CorporateEventTransactionComp): [string, React.ReactNode]
   return [
     ["EV / Revenue", withBasis(fmt(r.ev_revenue, 1, "x"), r.ev_revenue_basis)],
     ["EV / EBITDA", withBasis(fmt(r.ev_ebitda, 1, "x"), r.ev_ebitda_basis)],
-    ["EV ($m)", money(r.ev_m_usd)],
+    [
+      "EV ($m)",
+      r.deal_terms?.length ? (
+        <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+          {money(r.ev_m_usd)}
+          <DealTermsTags deal_terms={r.deal_terms} />
+        </span>
+      ) : (
+        money(r.ev_m_usd)
+      ),
+    ],
     ["Revenue ($m)", money(r.revenue_m_usd)],
     ["EBITDA ($m)", money(r.ebitda_m_usd)],
     ["EBITDA margin", fmt(r.ebitda_margin_pc, 1, "%")],
@@ -72,6 +83,12 @@ export function CorporateEventTransactionCompsPanel({
             >
               {r.company_name}
             </Link>
+            {(r.source_tag || r.source_urls?.length) ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                <SourceTag source_tag={r.source_tag} />
+                <SourceLinks source_urls={r.source_urls} />
+              </div>
+            ) : null}
             <dl style={{ margin: "8px 0 0", fontSize: 12 }}>
               {metricRows(r)
                 .filter(([, value]) => value != null)

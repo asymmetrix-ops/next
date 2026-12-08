@@ -25,6 +25,9 @@ export const TRANSACTION_COMPS_EV_SOURCES = [
   "Public - derived from official document with analyst judgment",
 ];
 
+export const TRANSACTION_COMPS_SOURCES = ["Public", "Proprietary"];
+export const TRANSACTION_COMPS_DEAL_TERMS = ["Structure", "Earnout", "None"];
+
 export const TRANSACTION_COMPS_DEAL_TYPES = [
   "Acquisition",
   "Investment",
@@ -99,7 +102,9 @@ export function buildTransactionCompsFilterDefs(
     list("secondary_sector", "Secondary sector", "overview", opts.secondarySectors.map((s) => s.sector_name)),
     list("ownership", "Acquirer type", "overview", opts.ownershipTypes.map((o) => o.ownership)),
     list("hq_country", "HQ country", "overview", opts.countries),
+    list("source", "Source", "deal_details", TRANSACTION_COMPS_SOURCES),
     list("ev_source", "EV source", "deal_details", TRANSACTION_COMPS_EV_SOURCES),
+    list("deal_terms", "Deal terms", "deal_details", TRANSACTION_COMPS_DEAL_TERMS),
     range("revenue", "Revenue ($m)", "financial_metrics", "$", "$m", 10000),
     range("ebitda", "EBITDA ($m)", "financial_metrics", "$", "$m", 10000),
     range("rev_growth", "Revenue growth", "financial_metrics", "%", "%", 200, -50),
@@ -127,6 +132,8 @@ export function filterStateToQuery(
     ownershipIds: [],
     dealTypes: [],
     evSourceTypes: [],
+    source: undefined,
+    dealTerms: [],
     acquirerIds: [],
     ceIds: [],
   };
@@ -176,6 +183,15 @@ export function filterStateToQuery(
         break;
       case "ev_source":
         q.evSourceTypes.push(...asStrings(f.value));
+        break;
+      case "source": {
+        // Both selected = no restriction.
+        const picked = asStrings(f.value).filter((v) => v === "Public" || v === "Proprietary");
+        q.source = picked.length === 1 ? (picked[0] as "Public" | "Proprietary") : undefined;
+        break;
+      }
+      case "deal_terms":
+        q.dealTerms.push(...asStrings(f.value).filter((v) => TRANSACTION_COMPS_DEAL_TERMS.includes(v)));
         break;
       case "deal_type":
         q.dealTypes.push(...asStrings(f.value));

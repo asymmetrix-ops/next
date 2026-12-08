@@ -34,6 +34,12 @@ export interface TransactionCompRow {
   acquirers?: { id: number; name: string; logo?: string | null }[] | null;
   primary_sectors?: { id: number; name: string }[] | null;
   ownership?: string | null;
+  /** "Proprietary" if EV or Revenue source starts with Proprietary, "Public" if set otherwise, null if neither set. */
+  source_tag?: "Public" | "Proprietary" | null;
+  /** Always [] for Proprietary comps. */
+  source_urls?: string[] | null;
+  /** "Structure" and/or "Earnout". Deal Terms Notes are never returned. */
+  deal_terms?: string[] | null;
 }
 
 export interface TransactionCompsResponse {
@@ -67,6 +73,10 @@ export interface TransactionCompsQuery {
   ownershipIds: number[];
   dealTypes: string[];
   evSourceTypes: string[];
+  /** Omitted (all) unless exactly one of Public / Proprietary is chosen. */
+  source?: "Public" | "Proprietary";
+  /** Structure, Earnout, None: combined as OR. */
+  dealTerms: string[];
   acquirerIds: number[];
   ceIds: number[];
   ids: number[];
@@ -85,6 +95,7 @@ export const DEFAULT_TRANSACTION_COMPS_QUERY: TransactionCompsQuery = {
   ownershipIds: [],
   dealTypes: [],
   evSourceTypes: [],
+  dealTerms: [],
   acquirerIds: [],
   ceIds: [],
   ids: [],
@@ -109,6 +120,9 @@ export interface CorporateEventTransactionComp {
   ev_m?: number | null;
   ev_currency?: string | null;
   ev_source_type?: string | null;
+  source_tag?: "Public" | "Proprietary" | null;
+  source_urls?: string[] | null;
+  deal_terms?: string[] | null;
   ev_m_usd?: number | null;
   revenue_m_usd?: number | null;
   ebitda_m_usd?: number | null;

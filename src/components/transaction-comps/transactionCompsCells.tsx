@@ -5,6 +5,7 @@ import { SearchEntityMultiValueCell } from "@/components/search/SearchEntityMult
 import { SEARCH_TABLE_ENTITY_LOGO_SIZE_PX } from "@/components/search/searchTableStyles";
 import { trackKeyAction } from "@/lib/tracking";
 import { MultipleBasisTag } from "./MultipleBasisTag";
+import { DealTermsTags, SourceLinks, SourceTag } from "./CompTags";
 import type { MultipleBasis, TransactionCompRow } from "./transactionCompsTypes";
 
 export const NUMERIC_COLUMNS = new Set([
@@ -80,10 +81,25 @@ export function renderTransactionCompCell(row: TransactionCompRow, key: string):
             {row.hq_country && (
               <div className="company-table-entity-subtitle">{row.hq_country}</div>
             )}
+            {(row.source_tag || row.source_urls?.length) && (
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <SourceTag source_tag={row.source_tag} />
+                <SourceLinks source_urls={row.source_urls} />
+              </div>
+            )}
           </div>
         </div>
       );
-    case "ev": return money(row.ev_m ?? row.ev_m_usd);
+    case "ev": {
+      const ev = money(row.ev_m ?? row.ev_m_usd);
+      if (!row.deal_terms?.length) return ev;
+      return (
+        <div className="flex flex-col items-end gap-0.5">
+          <span>{ev}</span>
+          <DealTermsTags deal_terms={row.deal_terms} />
+        </div>
+      );
+    }
     case "ev_revenue": return multiple(row.ev_revenue, row.ev_revenue_basis);
     case "ev_ebitda": return multiple(row.ev_ebitda, row.ev_ebitda_basis);
     case "deal_date": return fmtDate(row.deal_date);
@@ -151,6 +167,9 @@ export function transactionCompCsvValue(row: TransactionCompRow, key: string): s
       case "hq_city": return row.hq_city;
       case "hq_country": return row.hq_country;
       case "deal_type": return row.deal_type;
+      case "source_type": return row.source_tag;
+      case "source_urls": return row.source_urls?.join("; ");
+      case "deal_terms": return row.deal_terms?.join("; ");
       case "revenue": return row.revenue_m ?? row.revenue_m_usd;
       case "ebitda": return row.ebitda_m ?? row.ebitda_m_usd;
       case "rev_growth": return row.revenue_growth_pc;

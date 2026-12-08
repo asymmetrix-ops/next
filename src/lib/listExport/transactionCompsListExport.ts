@@ -15,6 +15,13 @@ const BASIS_COLUMNS: Record<string, { columnKey: string; label: string; type: st
   ev_ebitda: { columnKey: "ev_ebitda_basis", label: "EV / EBITDA basis", type: "text" },
 };
 
+/** Export-only columns, added after the Deal details columns. */
+const SOURCE_EXPORT_COLUMNS = [
+  { columnKey: "source_type", label: "Source type", type: "text" },
+  { columnKey: "source_urls", label: "Source URLs", type: "text" },
+  { columnKey: "deal_terms", label: "Deal Terms", type: "text" },
+];
+
 const withBasisColumns = <T extends { columnKey: string }>(columns: T[]) =>
   columns.flatMap((c) => (BASIS_COLUMNS[c.columnKey] ? [c, BASIS_COLUMNS[c.columnKey] as unknown as T] : [c]));
 
@@ -22,6 +29,9 @@ function cellValue(row: TransactionCompRow, column: ExportColumnDef): ExportCell
   if (column.key === "id") return row.company_id;
   if (column.key === "ev_revenue_basis") return row.ev_revenue_basis ?? null;
   if (column.key === "ev_ebitda_basis") return row.ev_ebitda_basis ?? null;
+  if (column.key === "source_type") return row.source_tag ?? null;
+  if (column.key === "source_urls") return row.source_urls?.join("; ") || null;
+  if (column.key === "deal_terms") return row.deal_terms?.join("; ") || null;
   const v = transactionCompCsvValue(row, column.key);
   return v === "" ? null : v;
 }
@@ -39,11 +49,17 @@ export async function exportTransactionCompsList(
       filePrefix: "TransactionComps",
       categories: TRANSACTION_COMPS_COLUMN_CATEGORIES.map((c) => ({
         name: c.name,
-        columns: withBasisColumns(c.columns),
+        columns: [
+          ...withBasisColumns(c.columns),
+          ...(c.id === "deal_details" ? (SOURCE_EXPORT_COLUMNS as unknown as typeof c.columns) : []),
+        ],
       })),
-      visibleColumnKeys: visibleColumnKeys.flatMap((k) =>
-        BASIS_COLUMNS[k] ? [k, BASIS_COLUMNS[k].columnKey] : [k]
-      ),
+      visibleColumnKeys: [
+        ...visibleColumnKeys.flatMap((k) =>
+          BASIS_COLUMNS[k] ? [k, BASIS_COLUMNS[k].columnKey] : [k]
+        ),
+        ...SOURCE_EXPORT_COLUMNS.map((c) => c.columnKey),
+      ],
       extraLeadingColumns: EXTRA_LEADING_COLUMNS,
     },
     rows: rows as unknown as Record<string, unknown>[],
