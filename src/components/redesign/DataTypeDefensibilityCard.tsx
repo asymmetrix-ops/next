@@ -152,7 +152,7 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
   );
 }
 
-/** Data type classification + AI Defensibility Index in one right-rail card. */
+/** Moat Type card, with the AI Defensibility Index as its own card below. */
 export function DataTypeDefensibilityCard({
   dataType,
   aiRisk,
@@ -163,34 +163,14 @@ export function DataTypeDefensibilityCard({
 
   if (!hasDataType && !hasAi) return null;
 
-  if (hasDataType && !hasAi) {
-    return (
-      <LinkPanel fillGridCell={fillGridCell}>
-        <DataTypeSection dataType={dataType} />
-      </LinkPanel>
-    );
-  }
-
-  if (!hasDataType && hasAi) {
-    return (
-      <AIRiskCard
-        {...aiRisk!}
-        fillGridCell={fillGridCell}
-        hideDetail
-      />
-    );
-  }
-
   return (
-    <LinkPanel fillGridCell={fillGridCell}>
-      <DataTypeSection dataType={dataType!} />
-      <AIRiskCard
-        {...aiRisk!}
-        embedded
-        sectionDividerTop
-        fillGridCell={fillGridCell}
-        hideDetail
-      />
-    </LinkPanel>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {hasDataType ? (
+        <LinkPanel fillGridCell={false}>
+          <DataTypeSection dataType={dataType!} />
+        </LinkPanel>
+      ) : null}
+      {hasAi ? <AIRiskCard {...aiRisk!} fillGridCell={false} hideDetail /> : null}
+    </div>
   );
 }
