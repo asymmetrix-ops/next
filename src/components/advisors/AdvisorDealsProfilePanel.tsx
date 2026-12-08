@@ -65,6 +65,8 @@ type Props = {
   pageSize?: number;
   /** When set, the summary links to the full Corporate Events list (filters, Save filters, export) for this advisor. */
   advisorId?: number;
+  /** Summary card: "View all" opens the Deals Advised tab instead of expanding in place. */
+  onViewAll?: () => void;
 };
 
 const SUMMARY_ROW_GRID =
@@ -379,6 +381,7 @@ export function AdvisorDealsProfilePanel({
   exportingDeals = false,
   pageSize = 3,
   advisorId,
+  onViewAll,
 }: Props) {
   const [showAll, setShowAll] = useState(false);
   const isSummary = variant === "summary";
@@ -818,7 +821,7 @@ export function AdvisorDealsProfilePanel({
         <div style={{ textAlign: "center", padding: "12px 0 16px" }}>
           <button
             type="button"
-            onClick={() => setShowAll(!showAll)}
+            onClick={() => (onViewAll ? onViewAll() : setShowAll(!showAll))}
             style={{
               background: "none",
               border: "none",
@@ -830,12 +833,12 @@ export function AdvisorDealsProfilePanel({
               fontFamily: T.sans,
             }}
           >
-            {showAll ? "Show less" : "See more"}
+            {onViewAll ? `View all ${total} deals` : showAll ? "Show less" : "See more"}
           </button>
         </div>
       ) : null}
 
-      {isSummary && advisorId != null && advisorId > 0 && total > 0 ? (
+      {isSummary && !onViewAll && advisorId != null && advisorId > 0 && total > 0 ? (
         <div
           style={{
             textAlign: "center",

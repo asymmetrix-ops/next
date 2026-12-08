@@ -29,6 +29,8 @@ import type { ListExportRequest } from "@/lib/listExport/types";
 export type ScopedCorporateEventsPanelProps = {
   primarySectorId?: number;
   secondarySectorId?: number;
+  /** Scope the list to deals this advisor worked on. */
+  advisorId?: number;
   embedded?: boolean;
 };
 
@@ -187,6 +189,7 @@ function useScopedCorporateEventsSearch(userId: number | null) {
 export function ScopedCorporateEventsPanel({
   primarySectorId,
   secondarySectorId,
+  advisorId,
   embedded = true,
 }: ScopedCorporateEventsPanelProps) {
   const { user } = useAuth();
@@ -212,6 +215,11 @@ export function ScopedCorporateEventsPanel({
   const scopedSecondarySectorIds = useMemo(
     () => (secondarySectorId != null ? [secondarySectorId] : []),
     [secondarySectorId]
+  );
+
+  const scopedAdvisorIds = useMemo(
+    () => (advisorId != null ? [advisorId] : undefined),
+    [advisorId]
   );
 
   const [isPortfolioOnlyFilter, setIsPortfolioOnlyFilter] = useState(false);
@@ -241,8 +249,15 @@ export function ScopedCorporateEventsPanel({
       userId,
       scopedPrimarySectorIds,
       scopedSecondarySectorIds,
+      scopedAdvisorIds,
     });
-  }, [emptyFilterState, userId, scopedPrimarySectorIds, scopedSecondarySectorIds]);
+  }, [
+    emptyFilterState,
+    userId,
+    scopedPrimarySectorIds,
+    scopedSecondarySectorIds,
+    scopedAdvisorIds,
+  ]);
 
   const buildScopedCountsFilters = useCallback((): Filters => {
     return buildCorporateEventsCountsSearchPayload({
@@ -252,8 +267,15 @@ export function ScopedCorporateEventsPanel({
       userId,
       scopedPrimarySectorIds,
       scopedSecondarySectorIds,
+      scopedAdvisorIds,
     });
-  }, [emptyFilterState, userId, scopedPrimarySectorIds, scopedSecondarySectorIds]);
+  }, [
+    emptyFilterState,
+    userId,
+    scopedPrimarySectorIds,
+    scopedSecondarySectorIds,
+    scopedAdvisorIds,
+  ]);
 
   useEffect(() => {
     const listFilters = buildScopedFilters();
@@ -265,6 +287,7 @@ export function ScopedCorporateEventsPanel({
     fetchCorporateEvents,
     primarySectorId,
     secondarySectorId,
+    advisorId,
     userId,
   ]);
 
@@ -325,17 +348,22 @@ export function ScopedCorporateEventsPanel({
           }
           exporting={exporting}
           excludeFilterIds={
-            secondarySectorId != null
-              ? ["secondary_sector"]
-              : ["primary_sector"]
+            advisorId != null
+              ? ["followed", "portfolio_entity"]
+              : secondarySectorId != null
+                ? ["secondary_sector"]
+                : ["primary_sector"]
           }
           scopedPrimarySectorIds={scopedPrimarySectorIds}
           scopedSecondarySectorIds={scopedSecondarySectorIds}
+          scopedAdvisorIds={scopedAdvisorIds}
           matchCountOverride={pagination.itemsTotal}
         />
         <CorporateEventsSavedFilters
           scope={`corporate-events:${
-            primarySectorId != null
+            advisorId != null
+              ? `advisor-${advisorId}`
+              : primarySectorId != null
               ? `sector-${primarySectorId}`
               : secondarySectorId != null
                 ? `sub-sector-${secondarySectorId}`

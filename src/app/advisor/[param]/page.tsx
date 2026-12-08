@@ -35,6 +35,25 @@ import {
   AdvisorDealsProfilePanel,
   type AdvisorDealEvent,
 } from "@/components/advisors/AdvisorDealsProfilePanel";
+import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
+import { readHqCountryIso2, COUNTRY_FLAG_INLINE_SIZE_PX } from "@/lib/dealRadar";
+import { InsightsCard } from "@/components/redesign/InsightsCard";
+import CompanyNewsSummaryCard from "@/components/company/CompanyNewsSummaryCard";
+import CompanyNewsTab from "@/components/company/CompanyNewsTab";
+import CompanyInsightsTab from "@/components/company/CompanyInsightsTab";
+import {
+  fetchCompanyNewsSummary,
+  fetchCompanyTopStoriesSummary,
+  type CompanyNewsSummary,
+} from "@/lib/companyNews";
+import {
+  EMPTY_COMPANY_INSIGHTS,
+  companyInsightsOrdered,
+  companyInsightsTotal,
+  fetchCompanyInsights,
+  type CompanyInsights,
+} from "@/lib/companyInsights";
+import { ScopedCorporateEventsPanel } from "@/components/corporate-events/ScopedCorporateEventsPanel";
 import { AdvisorActiveMandatesProfilePanel } from "@/components/advisors/AdvisorActiveMandatesProfilePanel";
 import type { Advisor, AdvisorActiveMandate, AdvisorRoleRef } from "../../../types/advisor";
 
@@ -60,11 +79,23 @@ function formatWebsiteDisplayLabel(raw: string): string {
   }
 }
 
+type AdvisorTab =
+  | "Summary"
+  | "Deals Advised"
+  | "Active Mandates"
+  | "Key People"
+  | "News"
+  | "Insights & Analysis";
+
+/** Rows shown on each Summary card before "View all" opens its tab. */
+const SUMMARY_ROWS = 3;
+
 export default function AdvisorProfilePage() {
   const params = useParams();
   const advisorId = parseInt(params.param as string);
   const descriptionRef = useRef<HTMLDivElement>(null);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<AdvisorTab>("Summary");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [linkedInHistory, setLinkedInHistory] = useState<LinkedInHistory[]>([]);
   // Roles fetched from the LinkedIn/company endpoint (includes job titles)
@@ -95,6 +126,36 @@ export default function AdvisorProfilePage() {
     formatJobTitlesFromId(role.job_titles_id, role._job_titles ?? role.job_titles);
 
   const dealCounts = useAdvisorDealCounts(advisorId);
+
+  // News and Insights & Analysis: same endpoints as the company profile (an advisor is a company record)
+  const [newsSummary, setNewsSummary] = useState<CompanyNewsSummary | null>(null);
+  const [topStories, setTopStories] = useState<CompanyNewsSummary | null>(null);
+  const [insights, setInsights] = useState<CompanyInsights>(EMPTY_COMPANY_INSIGHTS);
+  useEffect(() => {
+    if (!Number.isFinite(advisorId) || advisorId <= 0) return;
+    const ac = new AbortController();
+    setNewsSummary(null);
+    setTopStories(null);
+    setInsights(EMPTY_COMPANY_INSIGHTS);
+    fetchCompanyNewsSummary(advisorId, ac.signal)
+      .then(async (n) => {
+        if (ac.signal.aborted) return;
+        setNewsSummary(n);
+        if (n.show && n.top_count > 0) {
+          try {
+            const t = await fetchCompanyTopStoriesSummary(advisorId, n.top_count, ac.signal);
+            if (!ac.signal.aborted) setTopStories(t);
+          } catch {
+            /* card stays hidden */
+          }
+        }
+      })
+      .catch(() => undefined);
+    fetchCompanyInsights(advisorId, [], ac.signal)
+      .then((r) => !ac.signal.aborted && setInsights(r))
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [advisorId]);
 
   const { advisorData, corporateEvents, loading, error } = useAdvisorProfile({
     advisorId,
@@ -644,8 +705,31 @@ export default function AdvisorProfilePage() {
     ? advisorData.Active_Mandates
     : [];
 
-  const WIDE_ROW_START = 2;
-  const dealsGridRow = WIDE_ROW_START;
+  const showNews = Boolean(newsSummary?.show);
+  const showNewsCard = Boolean(topStories?.show);
+  const insightsTotal = companyInsightsTotal(insights);
+  const insightsOrdered = companyInsightsOrdered(insights);
+  const hasDeals = safeEvents.length > 0;
+  const hasMandates = activeMandates.length > 0;
+  const hasPeople = peopleCurrent.length + peoplePast.length > 0;
+  const hasDescription = Boolean(Advisor.description?.trim());
+
+  // Tabs appear only when they have data
+  const tabDefs: Array<{ id: AdvisorTab; label: string; count?: number }> = [
+    { id: "Summary", label: "Summary" },
+  ];
+  if (hasDeals) tabDefs.push({ id: "Deals Advised", label: "Deals Advised", count: safeEvents.length });
+  if (hasMandates) tabDefs.push({ id: "Active Mandates", label: "Active Mandates", count: activeMandates.length });
+  if (hasPeople) tabDefs.push({ id: "Key People", label: "Key People", count: peopleCurrent.length + peoplePast.length });
+  if (showNews && newsSummary) tabDefs.push({ id: "News", label: "News", count: newsSummary.total });
+  if (insightsTotal > 0) tabDefs.push({ id: "Insights & Analysis", label: "Insights & Analysis", count: insightsTotal });
+  const currentTab: AdvisorTab = tabDefs.some((t) => t.id === activeTab) ? activeTab : "Summary";
+  const openTab = (tab: AdvisorTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const hqCountryIso2 = readHqCountryIso2(Advisor as unknown as Record<string, unknown>);
 
   const styles = {
     container: {
@@ -662,48 +746,25 @@ export default function AdvisorProfilePage() {
       flex: 1,
       display: "flex",
       flexDirection: "column" as const,
-      overflow: "hidden",
-    },
-    responsiveGrid: {
-      display: "grid",
-      gridTemplateColumns:
-        "minmax(0, 0.66fr) minmax(0, 0.96fr) minmax(0, 1.22fr)",
-      gap: "12px",
-      flex: 1,
-      maxWidth: "100%",
-      overflow: "hidden",
-      alignItems: "stretch",
+      boxSizing: "border-box" as const,
     },
   };
 
+  // Main column (2/3) and right rail (1/3) stack independently
   const responsiveCss = `
     .advisor-detail-page { overflow-x: hidden; }
-    .responsiveGrid {
+    .advisor-summary-grid {
       display: grid;
-      grid-template-columns: minmax(0, 0.66fr) minmax(0, 0.96fr) minmax(0, 1.22fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
       gap: 12px;
+      align-items: start;
       max-width: 100%;
-      align-items: stretch;
     }
-    .responsiveGrid > * { min-width: 0; min-height: 0; }
-    .advisor-grid-overview { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
-    .advisor-grid-description { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
-    .advisor-grid-active-mandates { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
-    .advisor-grid-people { grid-column: 3; grid-row: ${dealsGridRow}; display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
-    .advisor-grid-deals { grid-column: 1 / span 2; grid-row: ${dealsGridRow}; display: flex; flex-direction: column; min-height: 0; align-self: stretch; overflow: hidden; max-width: 100%; }
-    .advisor-grid-deals > * { min-width: 0; max-width: 100%; width: 100%; }
-    .advisor-grid-people > * { min-width: 0; max-width: 100%; width: 100%; }
-    @media (max-width: 768px) {
-      .responsiveGrid { grid-template-columns: 1fr !important; gap: 12px !important; max-width: 100% !important; }
-      .advisor-grid-overview,
-      .advisor-grid-description,
-      .advisor-grid-active-mandates,
-      .advisor-grid-people,
-      .advisor-grid-deals {
-        grid-column: 1 / -1 !important;
-        grid-row: auto !important;
-        align-self: stretch !important;
-      }
+    .advisor-summary-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .advisor-summary-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: stretch; }
+    .advisor-summary-top > * { min-width: 0; display: flex; flex-direction: column; }
+    @media (max-width: 900px) {
+      .advisor-summary-grid, .advisor-summary-top { grid-template-columns: 1fr; }
     }
   `;
 
@@ -717,8 +778,12 @@ export default function AdvisorProfilePage() {
     <AppShell>
     <div className="advisor-detail-page" style={styles.container}>
       <EntityProfileHeader
+        sticky
         logo={<EntityLogoTile logos={[readEntityLogo(Advisor)]} name={Advisor.name} />}
         title={Advisor.name}
+        titleAdornment={
+          <CountryFlagImg iso2={hqCountryIso2} size={COUNTRY_FLAG_INLINE_SIZE_PX * 1.5} />
+        }
         actions={
           <>
             {Advisor?.id != null && Number.isFinite(Advisor.id) && (
@@ -753,81 +818,128 @@ export default function AdvisorProfilePage() {
             </a>
           </>
         }
+        tabs={tabDefs}
+        activeTab={currentTab}
+        onTabChange={(id) => setActiveTab(id as AdvisorTab)}
       />
 
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <div className="advisor-detail-content" style={styles.maxWidth}>
-          <div style={styles.responsiveGrid} className="responsiveGrid">
-            <div className="advisor-grid-overview">
-              <AdvisorOverviewCard
-                fillGridCell
-                compact
-                type={extractAdvisorType(Advisor)}
-                focus={extractAdvisorFocus(Advisor)}
-                yearFounded={getAdvisorYearFoundedDisplay(Advisor)}
-                website={Advisor.url}
-                websiteLabel={
-                  Advisor.url?.trim() ? formatWebsiteDisplayLabel(Advisor.url) : undefined
-                }
-                hq={hq || undefined}
-                linkedinUrl={linkedinUrl}
-                ownership={extractAdvisorOwnership(Advisor)}
-                ticker={extractAdvisorTicker(Advisor)}
-                status={extractAdvisorStatus(Advisor)}
-                transactionsAdvised={Portfolio_companies_count}
-              />
-            </div>
+          {currentTab === "Deals Advised" ? (
+            <ScopedCorporateEventsPanel advisorId={advisorId} embedded />
+          ) : currentTab === "Active Mandates" ? (
+            <LinkPanel>
+              <AdvisorActiveMandatesProfilePanel mandates={activeMandates} />
+            </LinkPanel>
+          ) : currentTab === "Key People" ? (
+            <AdvisorPeopleCard
+              current={peopleCurrent}
+              past={peoplePast}
+              dealCounts={dealCounts}
+              advisorId={advisorId}
+            />
+          ) : currentTab === "News" ? (
+            <CompanyNewsTab companyId={advisorId} />
+          ) : currentTab === "Insights & Analysis" ? (
+            <CompanyInsightsTab insights={insights} companyName={Advisor.name?.trim() || "Advisor"} />
+          ) : (
+            <div className="advisor-summary-grid">
+              <div className="advisor-summary-col">
+                <div className="advisor-summary-top">
+                  <div>
+                    <AdvisorOverviewCard
+                      fillGridCell
+                      compact
+                      type={extractAdvisorType(Advisor)}
+                      focus={extractAdvisorFocus(Advisor)}
+                      yearFounded={getAdvisorYearFoundedDisplay(Advisor)}
+                      website={Advisor.url}
+                      websiteLabel={
+                        Advisor.url?.trim() ? formatWebsiteDisplayLabel(Advisor.url) : undefined
+                      }
+                      hq={hq || undefined}
+                      linkedinUrl={linkedinUrl}
+                      ownership={extractAdvisorOwnership(Advisor)}
+                      ticker={extractAdvisorTicker(Advisor)}
+                      status={extractAdvisorStatus(Advisor)}
+                      transactionsAdvised={Portfolio_companies_count}
+                    />
+                  </div>
+                  {hasDescription ? (
+                    <div>
+                      <DescriptionCard
+                        text={Advisor.description ?? ""}
+                        expanded={isDescriptionExpanded}
+                        onToggleExpand={() => setIsDescriptionExpanded((e) => !e)}
+                        contentRef={descriptionRef}
+                        fillGridCell={!isDescriptionExpanded}
+                      />
+                    </div>
+                  ) : null}
+                </div>
 
-            <div
-              className="advisor-grid-description"
-              style={{
-                minWidth: 0,
-                minHeight: 0,
-                display: "flex",
-                flexDirection: "column",
-                alignSelf: isDescriptionExpanded ? "start" : "stretch",
-                overflow: isDescriptionExpanded ? "visible" : "hidden",
-              }}
-            >
-              <DescriptionCard
-                text={Advisor.description ?? ""}
-                expanded={isDescriptionExpanded}
-                onToggleExpand={() => setIsDescriptionExpanded((e) => !e)}
-                contentRef={descriptionRef}
-                fillGridCell={!isDescriptionExpanded}
-              />
-            </div>
+                {hasDeals ? (
+                  <LinkPanel className="advisor-deals-v3-card">
+                    <AdvisorDealsProfilePanel
+                      variant="summary"
+                      events={safeEvents}
+                      totalCount={safeEvents.length}
+                      advisorId={advisorId}
+                      pageSize={SUMMARY_ROWS}
+                      onViewAll={() => openTab("Deals Advised")}
+                    />
+                  </LinkPanel>
+                ) : null}
 
-            <div className="advisor-grid-active-mandates">
-              <LinkPanel fillGridCell className="advisor-active-mandates-v3-card">
-                <AdvisorActiveMandatesProfilePanel
-                  fillGridCell
-                  mandates={activeMandates}
-                />
-              </LinkPanel>
-            </div>
+                {insightsTotal > 0 ? (
+                  <InsightsCard
+                    previewCount={SUMMARY_ROWS}
+                    articles={insightsOrdered.slice(0, SUMMARY_ROWS)}
+                    loading={false}
+                    totalCount={insightsTotal}
+                    rangeStart={1}
+                    rangeEnd={Math.min(SUMMARY_ROWS, insightsTotal)}
+                    canPrev={false}
+                    canNext={false}
+                    onPrev={() => undefined}
+                    onNext={() => undefined}
+                    onBrowseAll={() => openTab("Insights & Analysis")}
+                    companyId={advisorId}
+                    companyName={Advisor.name}
+                  />
+                ) : null}
+              </div>
 
-            <div className="advisor-grid-deals">
-              <LinkPanel fillGridCell className="advisor-deals-v3-card">
-                <AdvisorDealsProfilePanel
-                  variant="summary"
-                  events={safeEvents}
-                  totalCount={safeEvents.length}
-                  advisorId={advisorId}
-                />
-              </LinkPanel>
+              <div className="advisor-summary-col">
+                {hasMandates ? (
+                  <LinkPanel className="advisor-active-mandates-v3-card">
+                    <AdvisorActiveMandatesProfilePanel
+                      mandates={activeMandates}
+                      limit={SUMMARY_ROWS}
+                      onViewAll={() => openTab("Active Mandates")}
+                    />
+                  </LinkPanel>
+                ) : null}
+                {peopleCurrent.length > 0 ? (
+                  <AdvisorPeopleCard
+                    current={peopleCurrent}
+                    past={peoplePast}
+                    dealCounts={dealCounts}
+                    advisorId={advisorId}
+                    summaryLimit={SUMMARY_ROWS}
+                    onViewAll={() => openTab("Key People")}
+                  />
+                ) : null}
+                {showNewsCard && topStories ? (
+                  <CompanyNewsSummaryCard
+                    summary={topStories}
+                    fillHeight={false}
+                    onViewAll={() => openTab("News")}
+                  />
+                ) : null}
+              </div>
             </div>
-
-            <div className="advisor-grid-people">
-              <AdvisorPeopleCard
-                fillGridCell
-                current={peopleCurrent}
-                past={peoplePast}
-                dealCounts={dealCounts}
-                advisorId={advisorId}
-              />
-            </div>
-          </div>
+          )}
         </div>
         <style dangerouslySetInnerHTML={{ __html: responsiveCss }} />
       </main>

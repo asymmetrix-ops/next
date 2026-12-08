@@ -380,12 +380,17 @@ export function buildCorporateEventsSearchPayload(args: {
   userId?: number | null;
   scopedPrimarySectorIds?: number[];
   scopedSecondarySectorIds?: number[];
+  /** Pins the list to events advised by these advisors (advisor profile tab). */
+  scopedAdvisorIds?: number[];
   page?: number;
   perPage?: number;
   dealTabTypes?: readonly string[];
   followedEntityIds?: FollowedEntityIds;
 }): CorporateEventsSearchFilters {
   const filters = buildFiltersFromFilterBar(args);
+  if (args.scopedAdvisorIds && args.scopedAdvisorIds.length > 0) {
+    filters.filter_advisor_ids = Array.from(new Set(args.scopedAdvisorIds));
+  }
   if (args.scopedPrimarySectorIds && args.scopedPrimarySectorIds.length > 0) {
     filters.primary_sectors_ids = Array.from(
       new Set([...args.scopedPrimarySectorIds, ...filters.primary_sectors_ids])
@@ -415,11 +420,16 @@ export function buildCorporateEventsCountsSearchPayload(args: {
   userId?: number | null;
   scopedPrimarySectorIds?: number[];
   scopedSecondarySectorIds?: number[];
+  /** Pins the list to events advised by these advisors (advisor profile tab). */
+  scopedAdvisorIds?: number[];
   page?: number;
   perPage?: number;
   followedEntityIds?: FollowedEntityIds;
 }): CorporateEventsSearchFilters {
   const filters = buildFiltersFromFilterBar(args);
+  if (args.scopedAdvisorIds && args.scopedAdvisorIds.length > 0) {
+    filters.filter_advisor_ids = Array.from(new Set(args.scopedAdvisorIds));
+  }
   if (args.scopedPrimarySectorIds && args.scopedPrimarySectorIds.length > 0) {
     filters.primary_sectors_ids = Array.from(
       new Set([...args.scopedPrimarySectorIds, ...filters.primary_sectors_ids])

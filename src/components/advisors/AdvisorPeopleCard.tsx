@@ -34,6 +34,9 @@ type Props = {
   dealCounts?: Record<number, number>;
   /** Advisor firm id; scopes the Deals link to deals advised for this firm. */
   advisorId?: number;
+  /** Summary card: current people only, first N, header opens the Key People tab. */
+  summaryLimit?: number;
+  onViewAll?: () => void;
 };
 
 const COL_GAP = 6;
@@ -209,11 +212,15 @@ export function AdvisorPeopleCard({
   fillGridCell = false,
   dealCounts,
   advisorId,
+  summaryLimit,
+  onViewAll,
 }: Props) {
   const [tab, setTab] = useState<Tab>("current");
   const sel = useRowSelection(tab);
 
-  const activeList = tab === "current" ? current : past;
+  const isSummary = summaryLimit != null;
+  const fullList = tab === "current" ? current : past;
+  const activeList = isSummary ? fullList.slice(0, summaryLimit) : fullList;
   const showDeals = tab === "current" && dealCounts !== undefined;
 
   const tabs = useMemo(
@@ -226,8 +233,16 @@ export function AdvisorPeopleCard({
 
   return (
     <LinkPanel fillGridCell={fillGridCell}>
-      <LinkedH showArrow>People</LinkedH>
+      <LinkedH
+        showArrow={!onViewAll}
+        onNavigate={onViewAll}
+        navigateLabel="Open Key People"
+        right={isSummary && fullList.length > 0 ? `${fullList.length}` : undefined}
+      >
+        {isSummary ? "Key People" : "People"}
+      </LinkedH>
 
+      {isSummary ? null : (
       <div
         style={{
           display: "flex",
@@ -245,6 +260,7 @@ export function AdvisorPeopleCard({
           />
         ))}
       </div>
+      )}
 
       <RowSelectionBar entityType="individual" selected={sel.selected} onClear={sel.clear} />
       <ColHeader showDeals={showDeals} />

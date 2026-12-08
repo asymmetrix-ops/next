@@ -81,6 +81,7 @@ export type CorporateEventsDashboardProps = {
   excludeFilterIds?: string[];
   scopedPrimarySectorIds?: number[];
   scopedSecondarySectorIds?: number[];
+  scopedAdvisorIds?: number[];
   matchCountOverride?: number;
 };
 
@@ -106,6 +107,7 @@ export const CorporateEventsDashboard = ({
   excludeFilterIds = [],
   scopedPrimarySectorIds = [],
   scopedSecondarySectorIds = [],
+  scopedAdvisorIds,
   matchCountOverride,
 }: CorporateEventsDashboardProps) => {
   const [filterBarState, setFilterBarState] = useState<FilterBarState>({
@@ -258,6 +260,7 @@ export const CorporateEventsDashboard = ({
       userId,
       scopedPrimarySectorIds,
       scopedSecondarySectorIds,
+      scopedAdvisorIds,
       dealTabTypes: tabConfig?.dealTypes,
       followedEntityIds,
     });
@@ -268,6 +271,7 @@ export const CorporateEventsDashboard = ({
     userId,
     scopedPrimarySectorIds,
     scopedSecondarySectorIds,
+    scopedAdvisorIds,
     activeDealTab,
     followedEntityIds,
   ]);
@@ -281,6 +285,7 @@ export const CorporateEventsDashboard = ({
         userId,
         scopedPrimarySectorIds,
         scopedSecondarySectorIds,
+        scopedAdvisorIds,
         followedEntityIds,
       }),
     [
@@ -290,6 +295,7 @@ export const CorporateEventsDashboard = ({
       userId,
       scopedPrimarySectorIds,
       scopedSecondarySectorIds,
+      scopedAdvisorIds,
       followedEntityIds,
     ]
   );

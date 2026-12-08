@@ -20,6 +20,10 @@ import { RowCheckbox, RowSelectionBar, useRowSelection } from "@/components/port
 type Props = {
   mandates: AdvisorActiveMandate[];
   fillGridCell?: boolean;
+  /** Summary card: show only the first N mandates. */
+  limit?: number;
+  /** Summary card: header and arrow open the Active Mandates tab. */
+  onViewAll?: () => void;
 };
 
 const ROW_GRID =
@@ -86,10 +90,13 @@ function shortenStatusLabel(label: string): string {
 }
 
 export function AdvisorActiveMandatesProfilePanel({
-  mandates,
+  mandates: allMandates,
   fillGridCell,
+  limit,
+  onViewAll,
 }: Props) {
-  const count = mandates.length;
+  const count = allMandates.length;
+  const mandates = limit != null ? allMandates.slice(0, limit) : allMandates;
   const sel = useRowSelection(count);
 
   return (
@@ -104,6 +111,8 @@ export function AdvisorActiveMandatesProfilePanel({
       }}
     >
       <LinkedH
+        onNavigate={onViewAll}
+        navigateLabel="Open Active Mandates"
         right={
           count > 0 ? (
             <span style={{ fontSize: 11, color: T.muted, fontWeight: 500 }}>
