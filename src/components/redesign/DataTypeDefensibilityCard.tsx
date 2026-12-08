@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { LinkPanel, T, descriptionBodyStyle } from "./primitives";
 import { AIRiskCard, type AIRiskCardProps } from "./AIRiskCard";
 import {
@@ -43,7 +43,6 @@ function DataTypeInfoIcon({ title }: { title: string }) {
 }
 
 function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) {
-  const [summaryOpen, setSummaryOpen] = useState(false);
   const badgeColor = dataType.color?.trim() || DATA_TYPE_BADGE_FALLBACK_COLOR;
   const badgeBg = dataTypeBadgeBackground(dataType.color);
   const showSummaryLink = Boolean(dataType.summary);
@@ -59,7 +58,7 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
           marginBottom: 10,
         }}
       >
-        Data type
+        Moat Type
       </div>
 
       <div
@@ -126,51 +125,27 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
 
       {showSummaryLink ? (
         <div style={{ marginTop: 10 }}>
-          <button
-            type="button"
-            onClick={() => setSummaryOpen((v) => !v)}
-            aria-expanded={summaryOpen}
+          <div
             style={{
-              border: "none",
-              background: "none",
-              padding: 0,
-              cursor: "pointer",
               fontFamily: T.sans,
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: T.azure,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
+              fontSize: 11.5,
+              color: T.muted,
+              marginBottom: 4,
             }}
           >
             How we classified this
-            <span
-              style={{
-                display: "inline-block",
-                transform: summaryOpen ? "rotate(180deg)" : "rotate(0deg)",
-                transition: "transform 160ms ease",
-                fontSize: 10,
-              }}
-              aria-hidden
-            >
-              ▾
-            </span>
-          </button>
-          {summaryOpen && dataType.summary ? (
-            <p
-              style={{
-                marginTop: 8,
-                marginBottom: 0,
-                fontFamily: T.sans,
-                fontSize: 12.5,
-                lineHeight: 1.55,
-                color: T.body,
-              }}
-            >
-              {dataType.summary}
-            </p>
-          ) : null}
+          </div>
+          <p
+            style={{
+              margin: 0,
+              fontFamily: T.sans,
+              fontSize: 12.5,
+              lineHeight: 1.55,
+              color: T.body,
+            }}
+          >
+            {dataType.summary}
+          </p>
         </div>
       ) : null}
     </div>
