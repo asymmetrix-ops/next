@@ -78,6 +78,7 @@ function DataTypeSection({ dataType }: { dataType: NonNullable<DataTypeCard> }) 
             style={{
               overflow: "hidden",
               textOverflow: "ellipsis",
+              fontWeight: 700,
             }}
           >
             {dataType.name}
