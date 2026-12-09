@@ -35,6 +35,8 @@ export type IncomeStatementMetricRow = {
   nativeRawValues: (number | null)[];
   exportFormat: IncomeStatementExportFormat;
   yoy: string;
+  /** Per-column data-source label from the API; missing entries fall back to the model's sourceType. */
+  sourceLabels?: (string | undefined)[];
 };
 
 export type IncomeStatementFinancialsViewModel = {
@@ -220,7 +222,8 @@ function buildMetricRow(
   columns: NormalizedIncomeStatementRow[],
   formatValue: (row: NormalizedIncomeStatementRow) => IncomeStatementCellValue,
   rawValue: (row: NormalizedIncomeStatementRow) => number | null | undefined,
-  exportFormat: IncomeStatementExportFormat
+  exportFormat: IncomeStatementExportFormat,
+  sourceField?: "revenue" | "ebit" | "ebitda"
 ): IncomeStatementMetricRow {
   const rawValues = columns.map((row) => {
     const value = rawValue(row);
@@ -240,6 +243,9 @@ function buildMetricRow(
     nativeRawValues,
     exportFormat,
     yoy: computeLatestYoY(columns, rawValue),
+    sourceLabels: sourceField
+      ? columns.map((row) => row.source_labels?.[sourceField])
+      : undefined,
   };
 }
 
@@ -266,7 +272,8 @@ export function buildIncomeStatementFinancialsViewModel(
       (row) =>
         formatMoneyMillions(row.revenue, currency, row.revenue_fx, row, "revenue"),
       (row) => row.revenue ?? null,
-      "millions_from_units"
+      "millions_from_units",
+      "revenue"
     ),
     buildMetricRow(
       "ebitda",
@@ -275,7 +282,8 @@ export function buildIncomeStatementFinancialsViewModel(
       (row) =>
         formatMoneyMillions(row.ebitda, currency, row.ebitda_fx, row, "ebitda"),
       (row) => row.ebitda ?? null,
-      "millions_from_units"
+      "millions_from_units",
+      "ebitda"
     ),
     buildMetricRow(
       "ebitda_margin",
@@ -283,7 +291,8 @@ export function buildIncomeStatementFinancialsViewModel(
       columns,
       (row) => ({ display: formatMarginValue(row, "ebitda") }),
       (row) => resolveMarginPct(row, "ebitda"),
-      "percent"
+      "percent",
+      "ebitda"
     ),
     buildMetricRow(
       "ebit",
@@ -291,7 +300,8 @@ export function buildIncomeStatementFinancialsViewModel(
       columns,
       (row) => formatMoneyMillions(row.ebit, currency, row.ebit_fx, row, "ebit"),
       (row) => row.ebit ?? null,
-      "millions_from_units"
+      "millions_from_units",
+      "ebit"
     ),
     buildMetricRow(
       "ebit_margin",
@@ -299,7 +309,8 @@ export function buildIncomeStatementFinancialsViewModel(
       columns,
       (row) => ({ display: formatMarginValue(row, "ebit") }),
       (row) => resolveMarginPct(row, "ebit"),
-      "percent"
+      "percent",
+      "ebit"
     ),
     buildMetricRow(
       "fte",

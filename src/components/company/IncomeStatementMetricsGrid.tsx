@@ -76,11 +76,13 @@ function ValueCell({
   visible,
   currencyMode,
   sourceType,
+  sourceLabel,
 }: {
   cell: IncomeStatementCellValue;
   visible: boolean;
   currencyMode: CurrencyDisplayMode;
   sourceType: FiMetricSourceType;
+  sourceLabel?: string;
 }) {
   const resolved = resolveIncomeStatementCellDisplay(cell, currencyMode);
   const display = !visible && resolved !== "-" ? "-" : resolved;
@@ -110,7 +112,7 @@ function ValueCell({
       >
         {display}
       </span>
-      {isEmpty ? null : <DataSourceTag label={sourceType} />}
+      {isEmpty ? null : <DataSourceTag label={sourceLabel ?? sourceType} />}
     </div>
   );
 }
@@ -220,6 +222,7 @@ export function IncomeStatementMetricsGrid({
                   visible={sourceVisible}
                   currencyMode={currencyMode}
                   sourceType={model.sourceType}
+                  sourceLabel={metric.sourceLabels?.[valueIndex]}
                 />
               </div>
             ))}
