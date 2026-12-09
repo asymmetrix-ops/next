@@ -70,6 +70,8 @@ export type NormalizedIncomeStatementRow = {
   /** Filing / reported currency for the period (not platform currency). */
   reported_currency?: string;
   cost_of_goods_sold_currency?: string;
+  /** Data-source label per figure (Proprietary / Public / Estimate), as returned by the API. */
+  source_labels?: { revenue?: string; ebit?: string; ebitda?: string };
 };
 
 function sanitizeCurrencyCode(value?: string | null): string | undefined {
@@ -729,6 +731,33 @@ export function buildIncomeStatementFromFinancialMetrics(
   });
 }
 
+/** Attaches each figure's source label from the matching fiscal-year financial-metrics row. */
+function applyIncomeStatementSources(
+  rows: NormalizedIncomeStatementRow[],
+  financialMetricsRows: FinancialMetricsIncomeRow[]
+): NormalizedIncomeStatementRow[] {
+  if (financialMetricsRows.length === 0) return rows;
+  const byYear = new Map<number, FinancialMetricsIncomeRow>();
+  for (const m of financialMetricsRows) {
+    const y = Number(m.financial_year_int ?? m.financial_year_text);
+    if (Number.isFinite(y)) byYear.set(y, m);
+  }
+  return rows.map((row) => {
+    const y =
+      row.period_year ??
+      (row.period_end_date ? Number(row.period_end_date.slice(0, 4)) : NaN);
+    const m = Number.isFinite(Number(y)) ? byYear.get(Number(y)) : undefined;
+    if (!m) return row;
+    const clean = (v?: string | null) => v?.trim() || undefined;
+    const source_labels = {
+      revenue: clean(m.Revenue_source_label) ?? row.source_labels?.revenue,
+      ebit: clean(m.EBIT_source_label) ?? row.source_labels?.ebit,
+      ebitda: clean(m.EBITDA_source_label) ?? row.source_labels?.ebitda,
+    };
+    return { ...row, source_labels };
+  });
+}
+
 function applyIncomeStatementCurrency(
   rows: NormalizedIncomeStatementRow[],
   fallbackCurrency?: string
@@ -793,7 +822,10 @@ export function resolveDisplayIncomeStatementRows({
     limit
   );
 
-  return applyIncomeStatementCurrency(merged, fallbackCurrency);
+  return applyIncomeStatementCurrency(
+    applyIncomeStatementSources(merged, financialMetricsRows),
+    fallbackCurrency
+  );
 }
 
 /** Full period history for the Financials tab (quarters + fiscal years, deduped). */
@@ -820,5 +852,8 @@ export function resolveDisplayIncomeStatementHistoryRows({
     financialMetricsRows,
   });
 
-  return applyIncomeStatementCurrency(merged, fallbackCurrency);
+  return applyIncomeStatementCurrency(
+    applyIncomeStatementSources(merged, financialMetricsRows),
+    fallbackCurrency
+  );
 }

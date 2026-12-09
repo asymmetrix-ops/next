@@ -9,7 +9,6 @@ import {
   finMetricLabelStyle,
   finMetricsPeriodHeaderStyle,
 } from "./primitives";
-import { sourceTypeColor } from "@/lib/financialIntelligence/sourceTypes";
 import type { NormalizedIncomeStatementRow } from "@/lib/incomeStatement";
 import {
   formatIncomeStatementMoneyDisplay,
@@ -35,6 +34,7 @@ function incomeMetrics(
   return [
     {
       label: "Revenue (m)",
+      getSource: (row: IncomeStatementRow) => row.source_labels?.revenue,
       getValue: (row: IncomeStatementRow) =>
         formatIncomeStatementMoneyDisplay(
           row,
@@ -45,6 +45,7 @@ function incomeMetrics(
     },
     {
       label: "EBIT (m)",
+      getSource: (row: IncomeStatementRow) => row.source_labels?.ebit,
       getValue: (row: IncomeStatementRow) =>
         formatIncomeStatementMoneyDisplay(
           row,
@@ -55,6 +56,7 @@ function incomeMetrics(
     },
     {
       label: "EBITDA (m)",
+      getSource: (row: IncomeStatementRow) => row.source_labels?.ebitda,
       getValue: (row: IncomeStatementRow) =>
         formatIncomeStatementMoneyDisplay(
           row,
@@ -95,7 +97,7 @@ function incomeStatementValueStyle(display: string): React.CSSProperties {
     fontFamily: T.sans,
     fontSize: 13,
     fontWeight: isEmpty ? 600 : 700,
-    color: isEmpty ? T.faint : sourceTypeColor("Public"),
+    color: isEmpty ? T.faint : T.ink,
     fontVariantNumeric: "tabular-nums",
     padding: "4px 8px",
     textAlign: "center",
@@ -195,7 +197,7 @@ export function IncomeStatementTable({
                         }}
                       >
                         <span>{display}</span>
-                        <DataSourceTag label="Public" />
+                        <DataSourceTag label={metric.getSource(row)} />
                       </span>
                     )}
                   </td>
