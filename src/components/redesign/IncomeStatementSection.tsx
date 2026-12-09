@@ -197,7 +197,7 @@ export function IncomeStatementTable({
                         }}
                       >
                         <span>{display}</span>
-                        <DataSourceTag label={metric.getSource(row)} />
+                        <DataSourceTag label={metric.getSource(row) ?? "Public"} />
                       </span>
                     )}
                   </td>
