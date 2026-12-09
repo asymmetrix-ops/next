@@ -36,9 +36,12 @@ export default function SessionExpiredModal() {
 
     const handleSessionExpired = () => {
       // Contributor pages are link-based (no login); a failed call must never ask for one.
+      // Event payment return pages (/events/...) are opened by visitors who may have no or a stale login.
       if (
         pathname &&
-        (PATHS_WITHOUT_MODAL.includes(pathname) || pathname.startsWith("/contributor-crm"))
+        (PATHS_WITHOUT_MODAL.includes(pathname) ||
+          pathname.startsWith("/contributor-crm") ||
+          pathname.startsWith("/events/"))
       ) {
         resetSessionExpiredFlag();
         return;
