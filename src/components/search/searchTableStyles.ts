@@ -3,15 +3,17 @@ import { SEARCH_MULTI_VALUE_STYLES } from "./SearchEntityMultiValueCell";
 export const SEARCH_BULK_TOOLBAR_STYLES = `
     .search-bulk-action-toolbar {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 20px;
       margin-bottom: 10px;
-      padding: 12px 14px;
-      background: rgb(var(--palette-blue-50));
-      border: 1px solid rgb(var(--palette-blue-200));
+      padding: 10px 14px;
+      background: rgb(var(--palette-blue-50, 239 246 255));
+      border: 1px solid rgb(var(--palette-blue-200, 191 219 254));
       border-radius: 8px;
       font-size: 13px;
-      color: rgb(var(--palette-text-blue-900));
+      color: rgb(var(--palette-text-blue-900, 30 58 138));
     }
     .search-bulk-action-toolbar-compact {
       flex-direction: row;
@@ -21,6 +23,7 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
       padding: 6px 14px;
     }
     .search-bulk-action-toolbar-summary {
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -31,7 +34,7 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
     .search-bulk-action-toolbar-clear {
       background: transparent;
       border: none;
-      color: rgb(var(--palette-text-blue-600));
+      color: rgb(var(--palette-text-blue-600, 37 99 235));
       font-weight: 600;
       cursor: pointer;
       font-size: 13px;
@@ -42,6 +45,8 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
       cursor: not-allowed;
     }
     .search-bulk-action-toolbar-actions {
+      flex: 1 1 auto;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -60,51 +65,52 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
     .search-bulk-action-toolbar-label {
       font-size: 12px;
       font-weight: 600;
-      color: rgb(var(--palette-text-slate-600));
+      color: rgb(var(--palette-text-slate-600, 71 85 105));
       white-space: nowrap;
     }
     .search-bulk-action-toolbar-btn {
       height: 32px;
       padding: 0 12px;
-      border: 1px solid rgb(var(--palette-slate-300));
+      border: 1px solid rgb(var(--palette-slate-300, 203 213 225));
       border-radius: 6px;
-      background: var(--t-panel);
-      color: var(--t-ink);
+      background: var(--t-panel, #fff);
+      color: var(--t-ink, #0f172a);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
     }
     .search-bulk-action-toolbar-btn:hover:not(:disabled) {
-      background: rgb(var(--palette-slate-50));
+      background: rgb(var(--palette-slate-50, 248 250 252));
     }
     .search-bulk-action-toolbar-btn:disabled {
       opacity: 0.55;
       cursor: not-allowed;
     }
     .search-bulk-action-toolbar-btn-primary {
-      background: var(--c-bg-0a0e1a);
-      border-color: var(--c-line-0a0e1a);
+      background: var(--c-bg-0a0e1a, #0a0e1a);
+      border-color: var(--c-line-0a0e1a, #0a0e1a);
       color: #fff;
     }
     .search-bulk-action-toolbar-btn-primary:hover:not(:disabled) {
-      background: rgb(var(--palette-slate-800));
+      background: rgb(var(--palette-slate-800, 30 41 59));
     }
     .search-bulk-action-toolbar-select,
     .search-bulk-action-toolbar-input {
       height: 32px;
       padding: 0 10px;
-      border: 1px solid rgb(var(--palette-slate-300));
+      border: 1px solid rgb(var(--palette-slate-300, 203 213 225));
       border-radius: 6px;
-      background: var(--t-panel);
+      background: var(--t-panel, #fff);
       font-size: 12px;
-      color: var(--t-ink);
+      color: var(--t-ink, #0f172a);
       min-width: 160px;
     }
     .search-bulk-action-toolbar-input {
       min-width: 140px;
     }
     .search-bulk-action-toolbar-progress {
+      flex: 1 1 100%;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -112,7 +118,7 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
     .search-bulk-action-toolbar-progress-bar {
       flex: 1;
       height: 6px;
-      background: rgb(var(--palette-blue-100));
+      background: rgb(var(--palette-blue-100, 219 234 254));
       border-radius: 999px;
       overflow: hidden;
     }
@@ -123,7 +129,7 @@ export const SEARCH_BULK_TOOLBAR_STYLES = `
     }
     .search-bulk-action-toolbar-progress-text {
       font-size: 11px;
-      color: var(--t-muted);
+      color: var(--t-muted, #64748b);
       white-space: nowrap;
     }
 `;

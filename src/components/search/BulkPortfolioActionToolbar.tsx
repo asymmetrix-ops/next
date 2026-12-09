@@ -15,6 +15,7 @@ import { suggestSavedFilterName } from "@/lib/savedFilterUtils";
 import { usePortfolioStore } from "@/store/portfolioStore";
 import { SearchExportMenu } from "@/components/search/SearchExportMenu";
 import type { ListExportMode } from "@/lib/listExport/types";
+import { SEARCH_BULK_TOOLBAR_STYLES } from "@/components/search/searchTableStyles";
 
 type ListOption = { id: number; label: string };
 
@@ -187,6 +188,8 @@ export function BulkPortfolioActionToolbar({
 
   return (
     <div className={`search-bulk-action-toolbar${exportOnly ? " search-bulk-action-toolbar-compact" : ""}`}>
+      {/* Self-contained: pages such as the company profile don't load the search table styles. */}
+      <style dangerouslySetInnerHTML={{ __html: SEARCH_BULK_TOOLBAR_STYLES }} />
       <div className="search-bulk-action-toolbar-summary">
         <span className="search-bulk-action-toolbar-count">
           {count.toLocaleString()} selected
