@@ -192,6 +192,7 @@ class CorporateEventsService {
         // Note: key contains a hyphen
         ["Sub-sectors"]: safeParse(first["Sub-sectors"], []),
         Previous_Corporate_Events: safeParse(first.Previous_Corporate_Events, []),
+        leadership_change: safeParse(first.leadership_change, null),
       } as CorporateEventDetailResponse;
       return normalized;
     }

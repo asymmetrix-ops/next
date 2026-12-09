@@ -273,8 +273,54 @@ export interface CorporateEventAdvisor {
   };
 }
 
+/** Company involved in a Leadership change (joined or left). */
+export interface LeadershipChangeCompany {
+  id: number;
+  name: string;
+  logo?: string | null;
+  hq_iso2?: string | null;
+  hq_country?: string | null;
+  sector?: string | null;
+  sector_id?: number | null;
+  ownership?: string | null;
+  is_data_analytics?: boolean;
+}
+
+/** One past/current role of the individual (backend returns the last 3). */
+export interface LeadershipChangeRole {
+  role: string;
+  company_id?: number | null;
+  company_name?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_current?: boolean;
+}
+
+/**
+ * `leadership_change` block of `corporate_event_v2` (null for other deal types).
+ * Shape agreed with the backend; the individual and company details are
+ * expected alongside the fields already returned by `cms_events_get`.
+ */
+export interface LeadershipChangeDetail {
+  sub_type: string;
+  status?: string | null;
+  announcement_date?: string | null;
+  effective_date?: string | null;
+  is_interim?: boolean;
+  departure_reason?: string | null;
+  role_joined?: string | null;
+  role_left?: string | null;
+  description?: string | null;
+  individual_id?: number | null;
+  person_name?: string | null;
+  individual_last_roles?: LeadershipChangeRole[] | null;
+  company_joined?: LeadershipChangeCompany | null;
+  company_left?: LeadershipChangeCompany | null;
+}
+
 export interface CorporateEventDetailResponse {
   Event: CorporateEventDetail[];
+  leadership_change?: LeadershipChangeDetail | null;
   Event_counterparties: CorporateEventCounterparty[];
   Event_advisors: CorporateEventAdvisor[];
   Primary_sectors: PrimarySector[];

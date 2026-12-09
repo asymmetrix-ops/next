@@ -31,6 +31,8 @@ import { COUNTRY_FLAG_INLINE_SIZE_PX, readHqCountryIso2 } from "@/lib/dealRadar"
 import { resolveCompanyLogoSrcBlockingLinkedIn } from "@/lib/companyLogo";
 import { formatPlatformDealMillions } from "@/lib/formatPlatformCurrency";
 import { usePlatformCurrency } from "@/components/providers/PlatformCurrencyProvider";
+import { LeadershipChangeProfile } from "@/components/corporate-events/LeadershipChangeProfile";
+import { buildMockLeadershipChange, isLeadershipDealType } from "@/lib/leadershipChange";
 
 // Type-safe check for Data & Analytics company flag
 const isDataAnalyticsCompany = (candidate: unknown): boolean => {
@@ -1015,6 +1017,17 @@ const CorporateEventDetail = ({
     "Please share the data you'd like to contribute for this corporate event page."
   )}`;
 
+  // Leadership change events have their own profile (backend `leadership_change` block).
+  // `?leadershipMock=1` previews it with sample data outside production.
+  const leadershipMock =
+    process.env.NODE_ENV !== "production" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("leadershipMock") === "1";
+  const leadership =
+    isLeadershipDealType(event?.deal_type) || leadershipMock
+      ? (data.leadership_change ?? (leadershipMock ? buildMockLeadershipChange() : null))
+      : null;
+
   const hasCounterparties = counterpartiesData.length > 0;
   const hasAdvisors = advisorsData.length > 0;
   const hasPreviousEvents = previousCorporateEventsData.length > 0;
@@ -1176,6 +1189,18 @@ const CorporateEventDetail = ({
       </div>
 
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        {leadership ? (
+          <LeadershipChangeProfile
+            leadership={leadership}
+            fallbackDescription={eventDescription}
+            primarySectorIds={primarySectors
+              .map((s) => s.id)
+              .filter((id): id is number => typeof id === "number")}
+            sectorInsights={relatedInsights}
+            sectorTransactions={relatedTransactions}
+            formatDate={formatDate}
+          />
+        ) : (
         <div style={styles.maxWidth}>
           <style>{responsiveCss}</style>
           <div className="responsiveGrid">
@@ -1277,6 +1302,7 @@ const CorporateEventDetail = ({
             ) : null}
           </div>
         </div>
+        )}
       </main>
     </div>
   );
