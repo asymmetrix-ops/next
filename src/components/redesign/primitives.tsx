@@ -134,15 +134,9 @@ export const FIN_METRIC_COMPACT_BODY_FONT_SIZE = 13;
 export const FIN_METRIC_COMPACT_PERIOD_FONT_SIZE = 10;
 export const FIN_METRIC_COMPACT_LABEL_COL_WIDTH = 138;
 
-/** Fixed width so header "Source" and row values share the same column bounds. */
-export const FIN_METRIC_SOURCE_COL_WIDTH = 80;
-
 /** Single grid for both fin-metrics cards so stacked columns align. */
 export const FIN_METRIC_GRID_COLS =
   `${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr`;
-
-/** @deprecated alias — use FIN_METRIC_GRID_COLS */
-export const FIN_METRIC_COMPACT_GRID_COLS = FIN_METRIC_GRID_COLS;
 
 /** Tab bar for Financial / Subscription metrics cards — identical shell to LinkedH. */
 export const FIN_METRICS_TAB_BAR_STYLE: React.CSSProperties = {
@@ -192,29 +186,6 @@ export const finMetricLabelStyle: React.CSSProperties = {
   whiteSpace: "nowrap",
   textAlign: "left",
   justifySelf: "start",
-};
-
-/** Source column in data rows — centered under the period header. */
-export const finMetricSourceColStyle: React.CSSProperties = {
-  ...kvLabelStyle,
-  // Summary-tab compact metrics table source column: 11px / 500.
-  fontSize: 11,
-  fontWeight: 500,
-  textAlign: "center",
-  whiteSpace: "nowrap",
-  justifySelf: "stretch",
-  width: "100%",
-  minWidth: 0,
-};
-
-/** Source column in the period header row — matches period header typography. */
-export const finMetricPeriodSourceColStyle: React.CSSProperties = {
-  ...finMetricsPeriodHeaderStyle,
-  textAlign: "center",
-  whiteSpace: "nowrap",
-  justifySelf: "stretch",
-  width: "100%",
-  minWidth: 0,
 };
 
 /** Numeric / currency values in Financial, Subscription, and Income Statement tabs. */

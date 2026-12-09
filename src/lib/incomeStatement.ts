@@ -330,6 +330,25 @@ function resolvePeriodYear(row: NormalizedIncomeStatementRow): number | null {
 /** Income statement may show up to three fiscal years when available. */
 export const INCOME_STATEMENT_DISPLAY_YEAR_COUNT = 3;
 
+/** Compact profile card shows only the 2 most recent fiscal years. */
+export const INCOME_STATEMENT_CARD_YEAR_COUNT = 2;
+
+/**
+ * Trims rows to the N most recent periods (oldest → newest order preserved)
+ * and reports whether earlier periods were dropped, so the caller can surface
+ * a "View more" affordance.
+ */
+export function truncateIncomeStatementRowsForCard(
+  rows: NormalizedIncomeStatementRow[],
+  max: number = INCOME_STATEMENT_CARD_YEAR_COUNT
+): { rows: NormalizedIncomeStatementRow[]; hasMore: boolean } {
+  const ordered = sortIncomeStatementRowsAsc(rows);
+  if (max <= 0 || ordered.length <= max) {
+    return { rows: ordered, hasMore: false };
+  }
+  return { rows: ordered.slice(-max), hasMore: true };
+}
+
 /** Picks up to N fiscal-year columns, preferring fiscal_year over quarterly for the same year. */
 export function selectIncomeStatementYearColumns(
   rows: NormalizedIncomeStatementRow[],

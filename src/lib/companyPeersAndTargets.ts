@@ -1,3 +1,4 @@
+import { appendMetricCurrency } from "@/lib/buildFinancialMetricsSections";
 import { formatMetricMillionsPlain } from "@/lib/formatMetricMillions";
 
 export type PeerTargetItem = {
@@ -15,6 +16,14 @@ export type PeerTargetItem = {
   ownership?: string | null;
   revenue_band?: string | null;
   revenue_usd_m?: number | string | null;
+  /** Fallback/duplicate of revenue_usd_m from some API responses. */
+  revenue_m?: number | string | null;
+  /** ISO currency code for the revenue figure, e.g. "USD". */
+  revenue_currency?: string | null;
+  /** Data-source label for the revenue figure, e.g. "Estimate" / "Proprietary" / "Public". */
+  revenue_source_label?: string | null;
+  /** Methodology behind the figure, e.g. "Human/model" — not shown as the tag label. */
+  revenue_source_type?: string | null;
 };
 
 export type PeersAndTargetsResponse = {
@@ -66,16 +75,26 @@ export function revenueBandRank(band?: string | null): number {
 }
 
 function peerRevenueUsdM(item: PeerTargetItem): number | null {
-  if (item.revenue_usd_m == null || item.revenue_usd_m === "") return null;
-  const n = Number(item.revenue_usd_m);
+  const raw = item.revenue_usd_m ?? item.revenue_m;
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-// Revenue figure when sent, else the band
+/** Revenue figure in its reported currency (e.g. "€124m"). No figure → "-". */
 export function formatPeerRevenue(item: PeerTargetItem): string {
   const n = peerRevenueUsdM(item);
-  if (n != null) return `$${formatMetricMillionsPlain(n)}m`;
-  return item.revenue_band?.trim() || "";
+  if (n == null) return "-";
+  return appendMetricCurrency(
+    formatMetricMillionsPlain(n),
+    item.revenue_currency?.trim() || "USD"
+  );
+}
+
+/** Data-source label (Proprietary / Public / Estimate) for the revenue figure, if any. */
+export function peerRevenueSourceLabel(item: PeerTargetItem): string | undefined {
+  if (peerRevenueUsdM(item) == null) return undefined;
+  return item.revenue_source_label?.trim() || undefined;
 }
 
 // Largest revenue first, figures before bands, unknown last

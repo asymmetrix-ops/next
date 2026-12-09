@@ -17,6 +17,17 @@ import { ColumnsControlRoom } from "@/components/companies/ColumnsControlRoom";
 import { SearchColumnsButton } from "@/components/search/SearchColumnsButton";
 import { FinancialsTable } from "@/app/financials-tsx/financials-table";
 import "../financials-tsx/colors_and_type.css";
+import { fetchCompanyPeersAndTargets } from "@/lib/companyPeersAndTargets";
+import {
+  classifyPeerSet,
+  fetchAllPeers,
+  fetchPeersByIds,
+  isLocalPeerSet,
+  sortByRevenueDesc,
+  uniqueIds,
+  type FiPeerLogic,
+  type FiPeerSetConfig,
+} from "@/lib/financialIntelligence/peerSet";
 import { fetchFiPeers, fetchFiTarget, searchFiCompanies, fetchFiCompanyLogosByIds, applyFiCompanyLogos, type FiCompanySearchHit } from "@/lib/financialIntelligence/apiClient";
 import { FiControlBar, type FiIdOption } from "./components/FiControlBar";
 import {
@@ -175,6 +186,13 @@ export function FinancialIntelligenceWorkspace({
   const [filters, setFilters] = useState<FilterState[]>([]);
   const [companyIdsInclude, setCompanyIdsInclude] = useState<number[]>([]);
   const [companyIdsExclude, setCompanyIdsExclude] = useState<number[]>([]);
+  // Curated "Peers & competitors" are the default peer set; filters are optional
+  // extra terms combined with them via Match any (OR) / Match all (AND).
+  const [curatedPeerIds, setCuratedPeerIds] = useState<number[]>([]);
+  const [peersOn, setPeersOn] = useState(false);
+  const [peerLogic, setPeerLogic] = useState<FiPeerLogic>("and");
+  // Full row list when the peer set is resolved client-side (curated / match-all).
+  const [localPeers, setLocalPeers] = useState<FiCompanyRow[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -270,7 +288,9 @@ export function FinancialIntelligenceWorkspace({
       include = companyIdsInclude,
       exclude = companyIdsExclude,
       applyDefaultsIfEmpty = false,
-      nextExcludedSourceLabels = excludedSourceLabels
+      nextExcludedSourceLabels = excludedSourceLabels,
+      peerSetOverride?: FiPeerSetConfig,
+      curatedSeed?: number[]
     ) => {
       setLoading(true);
       setError(null);
@@ -286,26 +306,110 @@ export function FinancialIntelligenceWorkspace({
         }
 
         let filtersToUse = nextFilters;
+        let peerSet: FiPeerSetConfig = peerSetOverride ?? {
+          curatedIds: curatedPeerIds,
+          peersOn,
+          logic: peerLogic,
+        };
+
         if (applyDefaultsIfEmpty && filtersToUse.length === 0) {
-          filtersToUse = buildDefaultFilters(targetResult.data, filterLookups);
+          // New target: default to the curated peers & competitors with no
+          // filters. Without curated peers fall back to sector + size filters.
+          let curatedIds = (curatedSeed ?? []).filter((id) => id !== companyId);
+          if (curatedIds.length === 0) {
+            try {
+              const peersAndTargets = await fetchCompanyPeersAndTargets(companyId);
+              curatedIds = (peersAndTargets?.peers?.benchmark_company_ids ?? []).filter(
+                (id) => id !== companyId
+              );
+            } catch {
+              curatedIds = [];
+            }
+          }
+          const hasCurated = curatedIds.length > 0;
+          peerSet = { curatedIds, peersOn: hasCurated, logic: hasCurated ? "or" : "and" };
+          filtersToUse = hasCurated ? [] : buildDefaultFilters(targetResult.data, filterLookups);
+          setCuratedPeerIds(curatedIds);
+          setPeersOn(peerSet.peersOn);
+          setPeerLogic(peerSet.logic);
         }
 
-        const request = buildPeersRequest({
-          targetCompanyId: companyId,
-          filters: filtersToUse,
-          companyIdsInclude: include,
-          companyIdsExclude: exclude,
-          primarySectors,
-          secondarySectors,
-          regionOptions,
-          preferredCurrencyId,
-          excludedSourceLabels: nextExcludedSourceLabels,
-          targetPrimarySectorIds: resolveTargetPrimarySectorIds(
-            targetResult.data,
+        const hasSectorFilter = (list: FilterState[]) =>
+          list.some((item) => item.id === "primary_sector" || item.id === "secondary_sector");
+        const makeRequest = (list: FilterState[], ids: number[]) =>
+          buildPeersRequest({
+            targetCompanyId: companyId,
+            filters: list,
+            companyIdsInclude: ids,
+            companyIdsExclude: exclude,
             primarySectors,
-            secondarySectors
-          ),
-        });
+            secondarySectors,
+            regionOptions,
+            preferredCurrencyId,
+            excludedSourceLabels: nextExcludedSourceLabels,
+            // Only constrain by sector when a sector filter is part of the set.
+            targetPrimarySectorIds: hasSectorFilter(list)
+              ? resolveTargetPrimarySectorIds(
+                  targetResult.data,
+                  primarySectors,
+                  secondarySectors
+                )
+              : undefined,
+          });
+
+        const kind = classifyPeerSet(peerSet, filtersToUse.length > 0);
+        const keepable = (id: number) => id !== companyId && !exclude.includes(id);
+        let responseCurrency: string | undefined;
+
+        if (isLocalPeerSet(kind)) {
+          let localRows: FiCompanyRow[] = [];
+          if (kind === "curated") {
+            const ids = uniqueIds(peerSet.curatedIds, include).filter(keepable);
+            if (ids.length > 0) {
+              const result = await fetchPeersByIds(makeRequest([], ids), ids);
+              if (!result.ok) throw new Error(result.error);
+              responseCurrency = result.data.preferred_currency_code;
+              localRows = result.data.peers;
+            }
+          } else if (kind === "intersection") {
+            const result = await fetchAllPeers(makeRequest(filtersToUse, include));
+            if (!result.ok) throw new Error(result.error);
+            responseCurrency = result.data.preferred_currency_code;
+            const allowed = new Set(uniqueIds(peerSet.curatedIds, include));
+            localRows = result.data.peers.filter(
+              (peer) => allowed.has(peer.company_id) && keepable(peer.company_id)
+            );
+          }
+
+          const missingLogoIds = [
+            ...(targetResult.data.company_logo ? [] : [targetResult.data.company_id]),
+            ...localRows.filter((peer) => !peer.company_logo).map((peer) => peer.company_id),
+          ];
+          const logoMap = await fetchFiCompanyLogosByIds(missingLogoIds);
+          const enrichedTarget = applyFiCompanyLogos([targetResult.data], logoMap)[0];
+          const enrichedRows = sortByRevenueDesc(
+            annotateManuallyAddedPeers(applyFiCompanyLogos(localRows, logoMap), include)
+          );
+
+          setPreferredCurrencyCode(responseCurrency ?? currency);
+          setTarget((prev) => ({
+            ...enrichedTarget,
+            company_logo: enrichedTarget.company_logo ?? prev?.company_logo ?? null,
+          }));
+          setFilters(filtersToUse);
+          setLocalPeers(enrichedRows);
+          setPeers(enrichedRows.slice(0, FI_PEERS_PER_PAGE));
+          setPeersPage(1);
+          setTotalPeers(enrichedRows.length);
+          setBenchmarkPeers(enrichedRows);
+          return;
+        }
+
+        // Server-resolved peer set: filters only, or curated OR filters.
+        const request = makeRequest(
+          filtersToUse,
+          kind === "union" ? uniqueIds(peerSet.curatedIds, include).filter(keepable) : include
+        );
 
         const peersResult = await fetchFiPeers({
           ...request,
@@ -343,6 +447,7 @@ export function FinancialIntelligenceWorkspace({
             null,
         }));
         setFilters(filtersToUse);
+        setLocalPeers(null);
         setPeers(annotatedPagePeers);
         setPeersPage(1);
         setTotalPeers(total);
@@ -389,30 +494,46 @@ export function FinancialIntelligenceWorkspace({
       excludedSourceLabels,
       preferredCurrencyId,
       currency,
+      curatedPeerIds,
+      peersOn,
+      peerLogic,
     ]
   );
 
   const loadPeersPage = useCallback(
     async (page: number) => {
       if (!target) return;
+      if (localPeers) {
+        setPeers(localPeers.slice((page - 1) * FI_PEERS_PER_PAGE, page * FI_PEERS_PER_PAGE));
+        setPeersPage(page);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
         const request = buildPeersRequest({
           targetCompanyId: target.company_id,
           filters,
-          companyIdsInclude,
+          companyIdsInclude:
+            classifyPeerSet(
+              { curatedIds: curatedPeerIds, peersOn, logic: peerLogic },
+              filters.length > 0
+            ) === "union"
+              ? uniqueIds(curatedPeerIds, companyIdsInclude).filter(
+                  (id) => id !== target.company_id && !companyIdsExclude.includes(id)
+                )
+              : companyIdsInclude,
           companyIdsExclude,
           primarySectors,
           secondarySectors,
           regionOptions,
           preferredCurrencyId,
           excludedSourceLabels,
-          targetPrimarySectorIds: resolveTargetPrimarySectorIds(
-            target,
-            primarySectors,
-            secondarySectors
-          ),
+          targetPrimarySectorIds: filters.some(
+            (item) => item.id === "primary_sector" || item.id === "secondary_sector"
+          )
+            ? resolveTargetPrimarySectorIds(target, primarySectors, secondarySectors)
+            : undefined,
         });
         const peersResult = await fetchFiPeers({
           ...request,
@@ -438,6 +559,10 @@ export function FinancialIntelligenceWorkspace({
     },
     [
       target,
+      localPeers,
+      curatedPeerIds,
+      peersOn,
+      peerLogic,
       filters,
       companyIdsInclude,
       companyIdsExclude,
@@ -462,9 +587,13 @@ export function FinancialIntelligenceWorkspace({
   }, [preferredCurrencyId]); // eslint-disable-line react-hooks/exhaustive-deps -- refetch when platform currency changes
 
   const selectTarget = useCallback(
-    (companyId: number, meta?: FiCompanySearchHit, includeIds: number[] = []) => {
+    (companyId: number, meta?: FiCompanySearchHit, curatedSeed: number[] = []) => {
       setFilters([]);
-      setCompanyIdsInclude(includeIds);
+      setCuratedPeerIds([]);
+      setPeersOn(false);
+      setPeerLogic("and");
+      setLocalPeers(null);
+      setCompanyIdsInclude([]);
       setCompanyIdsExclude([]);
       setExcludedPeers([]);
       setPeers([]);
@@ -473,7 +602,7 @@ export function FinancialIntelligenceWorkspace({
       setTotalPeers(0);
       resetSourceFilter();
       setTarget(placeholderTarget(companyId, meta));
-      void loadBenchmark(companyId, [], includeIds, [], true);
+      void loadBenchmark(companyId, [], [], [], true, undefined, undefined, curatedSeed);
     },
     [loadBenchmark, resetSourceFilter]
   );
@@ -497,6 +626,10 @@ export function FinancialIntelligenceWorkspace({
     setPeersPage(1);
     setTotalPeers(0);
     setFilters([]);
+    setCuratedPeerIds([]);
+    setPeersOn(false);
+    setPeerLogic("and");
+    setLocalPeers(null);
     setCompanyIdsInclude([]);
     setCompanyIdsExclude([]);
     setExcludedPeers([]);
@@ -509,7 +642,8 @@ export function FinancialIntelligenceWorkspace({
       nextFilters: FilterState[],
       include: number[],
       exclude: number[],
-      nextExcludedSourceLabels = excludedSourceLabels
+      nextExcludedSourceLabels = excludedSourceLabels,
+      peerSetOverride?: FiPeerSetConfig
     ) => {
       if (!target) return;
       void loadBenchmark(
@@ -518,7 +652,8 @@ export function FinancialIntelligenceWorkspace({
         include,
         exclude,
         false,
-        nextExcludedSourceLabels
+        nextExcludedSourceLabels,
+        peerSetOverride
       );
     },
     [loadBenchmark, target, excludedSourceLabels]
@@ -570,26 +705,83 @@ export function FinancialIntelligenceWorkspace({
     (id: string) => {
       const next = filters.filter((item) => item.id !== id);
       setFilters(next);
-      refreshPeers(next, companyIdsInclude, companyIdsExclude);
+      // With no filters left, an empty set is meaningless: bring curated peers back.
+      const restoreCurated = next.length === 0 && curatedPeerIds.length > 0 && !peersOn;
+      if (restoreCurated) setPeersOn(true);
+      refreshPeers(
+        next,
+        companyIdsInclude,
+        companyIdsExclude,
+        undefined,
+        restoreCurated
+          ? { curatedIds: curatedPeerIds, peersOn: true, logic: peerLogic }
+          : undefined
+      );
     },
-    [filters, companyIdsInclude, companyIdsExclude, refreshPeers]
+    [
+      filters,
+      companyIdsInclude,
+      companyIdsExclude,
+      refreshPeers,
+      curatedPeerIds,
+      peersOn,
+      peerLogic,
+    ]
   );
 
-  // "Reset to default" restores the same suggested filter set (region/sector/
-  // revenue bracket derived from the target) that a benchmark starts with —
-  // this used to be a separate "Apply suggested filters" action, but the two
-  // did the same thing in practice, so only this one is kept.
+  const setPeersTerm = useCallback(
+    (on: boolean) => {
+      setPeersOn(on);
+      refreshPeers(filters, companyIdsInclude, companyIdsExclude, undefined, {
+        curatedIds: curatedPeerIds,
+        peersOn: on,
+        logic: peerLogic,
+      });
+    },
+    [filters, companyIdsInclude, companyIdsExclude, refreshPeers, curatedPeerIds, peerLogic]
+  );
+
+  const changePeerLogic = useCallback(
+    (logic: FiPeerLogic) => {
+      if (logic === peerLogic) return;
+      setPeerLogic(logic);
+      refreshPeers(filters, companyIdsInclude, companyIdsExclude, undefined, {
+        curatedIds: curatedPeerIds,
+        peersOn,
+        logic,
+      });
+    },
+    [filters, companyIdsInclude, companyIdsExclude, refreshPeers, curatedPeerIds, peersOn, peerLogic]
+  );
+
+  // "Reset to default" restores the starting peer set: the curated peers &
+  // competitors with no filters, or (no curated peers) sector + revenue filters.
+  const hasCuratedPeers = curatedPeerIds.length > 0;
   const resetToDefault = useCallback(() => {
     if (!target) return;
-    const suggested = buildDefaultFilters(target, filterLookups);
+    const suggested = hasCuratedPeers ? [] : buildDefaultFilters(target, filterLookups);
+    const nextSet: FiPeerSetConfig = {
+      curatedIds: curatedPeerIds,
+      peersOn: hasCuratedPeers,
+      logic: hasCuratedPeers ? "or" : "and",
+    };
     setCompanyIdsInclude([]);
     setCompanyIdsExclude([]);
     setExcludedPeers([]);
     setFilters(suggested);
+    setPeersOn(nextSet.peersOn);
+    setPeerLogic(nextSet.logic);
     skipNextSourceRefetch.current = true;
     resetSourceFilter();
-    void loadBenchmark(target.company_id, suggested, [], [], false, []);
-  }, [loadBenchmark, resetSourceFilter, target, filterLookups]);
+    void loadBenchmark(target.company_id, suggested, [], [], false, [], nextSet);
+  }, [
+    loadBenchmark,
+    resetSourceFilter,
+    target,
+    filterLookups,
+    hasCuratedPeers,
+    curatedPeerIds,
+  ]);
 
   const excludePeer = useCallback(
     (companyId: number) => {
@@ -677,11 +869,17 @@ export function FinancialIntelligenceWorkspace({
     if (!target) return true;
     if (companyIdsInclude.length > 0 || companyIdsExclude.length > 0) return false;
     if (!isDefaultSourceFilter) return false;
+    if (hasCuratedPeers) {
+      return peersOn && filters.length === 0 && peerLogic === "or";
+    }
     if (filters.length === 0) {
       return suggestedFilters.length === 0;
     }
     return filtersEqual(filters, suggestedFilters);
   }, [
+    hasCuratedPeers,
+    peersOn,
+    peerLogic,
     target,
     companyIdsInclude,
     companyIdsExclude,
@@ -1025,6 +1223,13 @@ export function FinancialIntelligenceWorkspace({
           peerCount={totalPeers || peers.length}
           isDefaultMode={isAtDefaultBenchmark}
           onResetToDefault={resetToDefault}
+          curatedPeerCount={curatedPeerIds.length}
+          peersOn={peersOn}
+          peerLogic={peerLogic}
+          onSetPeersOn={setPeersTerm}
+          onPeerLogicChange={changePeerLogic}
+          suggestedFilters={suggestedFilters}
+          excludedCount={companyIdsExclude.length}
           checkedSourceLabels={checked}
           onToggleSourceLabel={handleToggleSourceLabel}
           addQuery={addQuery}
@@ -1128,6 +1333,7 @@ export function FinancialIntelligenceWorkspace({
                   excludedPeers={excludedPeers}
                   excludedIds={companyIdsExclude}
                   manuallyAddedIds={companyIdsInclude}
+                  curatedIds={peersOn ? curatedPeerIds : []}
                   onExclude={excludePeer}
                   onRestorePeer={restorePeer}
                   onRestoreAll={restoreAllPeers}

@@ -382,7 +382,48 @@ export interface FiControlBarProps {
   onAddCompany: (companyId: number) => void;
   peerAggregateMode: FiPeerAggregateMode;
   onPeerAggregateModeChange: (mode: FiPeerAggregateMode) => void;
+  /** Curated "Peers & competitors" for the target (0 = none available). */
+  curatedPeerCount: number;
+  peersOn: boolean;
+  peerLogic: "or" | "and";
+  onSetPeersOn: (on: boolean) => void;
+  onPeerLogicChange: (logic: "or" | "and") => void;
+  /** Target-derived filters offered as one-click suggestions (sector, revenue). */
+  suggestedFilters: FilterState[];
+  excludedCount: number;
 }
+
+const SUGGESTION_STYLE: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  height: 38,
+  padding: "0 14px",
+  borderRadius: 999,
+  border: "1px dashed var(--ax-cyan-200)",
+  background: "var(--t-panel)",
+  fontFamily: "var(--font-sans)",
+  fontSize: "var(--fs-13)",
+  color: "var(--fg-3)",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+const PEERS_CHIP_STYLE: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 7,
+  height: 34,
+  padding: "0 8px 0 14px",
+  borderRadius: 999,
+  background: "#F1ECFF",
+  border: "1px solid #DED5FA",
+  fontSize: "var(--fs-13)",
+  color: "#4B2FB8",
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+  fontFamily: "var(--font-sans)",
+};
 
 export function FiControlBar({
   targetId,
@@ -412,7 +453,50 @@ export function FiControlBar({
   onAddCompany,
   peerAggregateMode,
   onPeerAggregateModeChange,
+  curatedPeerCount,
+  peersOn,
+  peerLogic,
+  onSetPeersOn,
+  onPeerLogicChange,
+  suggestedFilters,
+  excludedCount,
 }: FiControlBarProps) {
+  const { currency: platformCurrency } = usePlatformCurrency();
+  const suggestionCurrencySymbol = getCurrencySymbol(platformCurrency);
+  const hasCurated = curatedPeerCount > 0;
+  const peersActive = hasCurated && peersOn;
+  const termCount = (peersActive ? 1 : 0) + filters.length;
+  const connectorLabel = peerLogic === "or" ? "or" : "and";
+  const suggestedFilterChips = suggestedFilters
+    .filter((item) => !filters.some((f) => f.id === item.id))
+    .map((item) => {
+      const def = FIN_FILTER_DEFS.find((d) => d.id === item.id);
+      if (!def) return null;
+      const label =
+        item.id === "primary_sector" || item.id === "secondary_sector"
+          ? resolveSectorFilterChipLabel(item, { primarySectors, secondarySectors })
+          : def.label;
+      const summary = summarize(
+        def,
+        item.value,
+        countryOptions,
+        regionOptions,
+        suggestionCurrencySymbol
+      );
+      return { id: item.id, value: item.value, label, summary };
+    })
+    .filter((item): item is NonNullable<typeof item> => item != null);
+  const filterNames = filters
+    .map((f) => FIN_FILTER_DEFS.find((d) => d.id === f.id)?.label)
+    .filter(Boolean) as string[];
+  const termNames = [...(peersActive ? ["Peers & competitors"] : []), ...filterNames];
+  const peerSetSummary =
+    termCount === 0
+      ? "No peer set. Add Peers & competitors or a filter."
+      : peersActive && filters.length === 0
+        ? `Showing ${peerCount} peers & competitors curated by Asymmetrix`
+        : `Showing ${peerCount} ${peerCount === 1 ? "company" : "companies"} matching ${termNames.join(` ${connectorLabel.toUpperCase()} `)}`;
+
   const [targetPickerOpen, setTargetPickerOpen] = useState(false);
   const [targetSearchQuery, setTargetSearchQuery] = useState("");
   const [targetSearchResults, setTargetSearchResults] = useState<FiCompanySearchHit[]>([]);
@@ -691,32 +775,175 @@ export function FiControlBar({
 
               <span className="ax-eyebrow">Peer set</span>
 
-              {filters.map((filter) => {
+              {peersActive && (
+                <span style={PEERS_CHIP_STYLE} title="Curated by Asymmetrix">
+                  Peers &amp; competitors
+                  <b style={{ color: "#2E1A80", fontWeight: 700 }}>{curatedPeerCount}</b>
+                  {filters.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => onSetPeersOn(false)}
+                      aria-label="Remove Peers & competitors from the peer set"
+                      disabled={loading}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: 20,
+                        height: 20,
+                        padding: 0,
+                        border: "none",
+                        borderRadius: "50%",
+                        background: "rgba(75, 47, 184, 0.12)",
+                        color: "#4B2FB8",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                        <path
+                          d="M3 3l6 6M9 3l-6 6"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  ) : (
+                    <span style={{ width: 6 }} />
+                  )}
+                </span>
+              )}
+
+              {filters.map((filter, filterIndex) => {
                 const def = FIN_FILTER_DEFS.find((d) => d.id === filter.id);
                 if (!def) return null;
+                const showConnector = peersActive || filterIndex > 0;
                 return (
-                  <span
-                    key={filter.id}
-                    ref={(el) => {
-                      chipRefs.current[filter.id] = el;
-                    }}
-                  >
-                    <FilterChip
-                      def={def}
-                      value={filter.value}
-                      countryOptions={countryOptions}
-                      regionOptions={regionOptions}
-                      primarySectors={primarySectors}
-                      secondarySectors={secondarySectors}
-                      onEdit={() => {
-                        editingAnchorRef.current = chipRefs.current[filter.id];
-                        setEditingFilterId(filter.id);
+                  <React.Fragment key={filter.id}>
+                    {showConnector && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => onPeerLogicChange(peerLogic === "or" ? "and" : "or")}
+                        title="Switch between match any and match all"
+                        style={{
+                          border: "none",
+                          background: "none",
+                          fontFamily: "var(--font-sans)",
+                          fontSize: 11,
+                          fontWeight: 800,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          color: "var(--ax-cyan-600)",
+                          padding: "4px 6px",
+                          borderRadius: 6,
+                          cursor: loading ? "default" : "pointer",
+                        }}
+                      >
+                        {connectorLabel}
+                      </button>
+                    )}
+                    <span
+                      ref={(el) => {
+                        chipRefs.current[filter.id] = el;
                       }}
-                      onRemove={() => onRemoveFilter(filter.id)}
-                    />
-                  </span>
+                    >
+                      <FilterChip
+                        def={def}
+                        value={filter.value}
+                        countryOptions={countryOptions}
+                        regionOptions={regionOptions}
+                        primarySectors={primarySectors}
+                        secondarySectors={secondarySectors}
+                        onEdit={() => {
+                          editingAnchorRef.current = chipRefs.current[filter.id];
+                          setEditingFilterId(filter.id);
+                        }}
+                        onRemove={() => onRemoveFilter(filter.id)}
+                      />
+                    </span>
+                  </React.Fragment>
                 );
               })}
+
+              {termCount > 1 && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    padding: 3,
+                    background: "var(--ax-gray-50)",
+                    border: "1px solid var(--border-1)",
+                    borderRadius: 999,
+                    height: 38,
+                    flexShrink: 0,
+                  }}
+                  title="How the peer set combines"
+                >
+                  {([
+                    ["or", "Match any"],
+                    ["and", "Match all"],
+                  ] as const).map(([value, label]) => {
+                    const active = peerLogic === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => onPeerLogicChange(value)}
+                        style={{
+                          border: "none",
+                          background: active ? "var(--t-panel)" : "transparent",
+                          color: active ? "var(--fg-1)" : "var(--fg-3)",
+                          fontSize: "var(--fs-12)",
+                          fontWeight: 700,
+                          height: 30,
+                          padding: "0 12px",
+                          borderRadius: 999,
+                          cursor: loading ? "default" : "pointer",
+                          fontFamily: "var(--font-sans)",
+                          boxShadow: active ? "var(--shadow-xs)" : "none",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {hasCurated && (!peersOn || suggestedFilterChips.length > 0) && (
+                <>
+                  <span className="ax-eyebrow" style={{ marginLeft: 4 }}>
+                    Suggested
+                  </span>
+                  {!peersOn && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => onSetPeersOn(true)}
+                      style={SUGGESTION_STYLE}
+                    >
+                      + Peers &amp; competitors{" "}
+                      <b style={{ color: "var(--fg-2)", fontWeight: 700 }}>{curatedPeerCount}</b>
+                    </button>
+                  )}
+                  {suggestedFilterChips.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => onAddFilter({ id: item.id, value: item.value })}
+                      style={SUGGESTION_STYLE}
+                    >
+                      + {item.label}{" "}
+                      <b style={{ color: "var(--fg-2)", fontWeight: 700 }}>{item.summary}</b>
+                    </button>
+                  ))}
+                </>
+              )}
 
               {editingFilterId && editingFilter && editingDef && (
                 <AnchoredPopover
@@ -937,7 +1164,7 @@ export function FiControlBar({
                     fontFamily: "var(--font-sans)",
                   }}
                 >
-                  Reset to default
+                  {hasCurated ? "Reset to curated peers" : "Reset to default"}
                 </button>
                 <span style={{ fontSize: "var(--fs-13)", color: "var(--fg-3)" }}>
                   <strong style={{ color: "var(--fg-1)", fontWeight: 700 }}>{peerCount}</strong> peers
@@ -946,6 +1173,36 @@ export function FiControlBar({
             </>
           )}
         </div>
+
+        {targetId && (
+          <div
+            style={{
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: "1px solid var(--ax-gray-100)",
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 10,
+              fontSize: "var(--fs-13)",
+              color: "var(--fg-3)",
+            }}
+          >
+            <b style={{ color: "var(--fg-1)", fontSize: "var(--fs-14)", fontWeight: 700 }}>
+              {peerSetSummary}
+            </b>
+            {!hasCurated && (
+              <span style={{ color: "var(--fg-3)" }}>
+                · Curated peers not yet available for this company
+              </span>
+            )}
+            {excludedCount > 0 && (
+              <span>
+                · {excludedCount} {excludedCount === 1 ? "company" : "companies"} excluded
+              </span>
+            )}
+          </div>
+        )}
 
         {targetId && (
           <div

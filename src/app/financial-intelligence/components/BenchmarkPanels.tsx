@@ -730,7 +730,7 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
     preferredCurrencyCode?: string;
   }
 
-  const SCORECARD_COLS = "180px 92px 92px 1fr 96px 92px";
+  const SCORECARD_COLS = "190px 64px 92px 92px 1fr 96px 92px";
 
   export function BenchmarkTable({
     rows,
@@ -748,6 +748,16 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
     const targetPeriod = formatFiMetricsPeriodDisplay(target);
     const [openMetricKey, setOpenMetricKey] = useState<string | null>(null);
     const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
+    // Only metrics that feed the composite percentile are shown by default;
+    // every other metric group is opt-in via the "More metrics" bar.
+    const [extraGroups, setExtraGroups] = useState<Set<string>>(new Set());
+    const toggleExtraGroup = (groupId: string) =>
+      setExtraGroups((prev) => {
+        const next = new Set(prev);
+        if (next.has(groupId)) next.delete(groupId);
+        else next.add(groupId);
+        return next;
+      });
 
     const toggleSection = (sectionId: string) => {
       setCollapsedSections((prev) => {
@@ -769,6 +779,48 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
     };
 
     const rowByKey = new Map(rows.map((row) => [String(row.key), row]));
+    const weightByKey = new Map<string, number>(
+      FI_COMPOSITE_WEIGHTS.metrics.map((m) => [String(m.key), m.weight])
+    );
+    const pillarByKey = new Map<string, string>(
+      FI_COMPOSITE_WEIGHTS.metrics.map((m) => [String(m.key), m.pillar])
+    );
+    const weightTotal = FI_COMPOSITE_WEIGHTS.metrics.reduce((sum, m) => sum + m.weight, 0);
+    const formatWeightTotal = Number.isInteger(weightTotal) ? String(weightTotal) : weightTotal.toFixed(1);
+
+    // Group 1: the composite (weighted) metrics, in weight-config order.
+    // Remaining groups: every non-weighted metric, by the existing sections.
+    const compositeKeys = FI_COMPOSITE_WEIGHTS.metrics.map((m) => String(m.key));
+    const scoreGroups: Array<{
+      id: string;
+      label: string;
+      note: string;
+      weighted: boolean;
+      keys: string[];
+    }> = [
+      {
+        id: "composite",
+        label: "Composite metrics",
+        note: `Weighted · ${formatWeightTotal}%`,
+        weighted: true,
+        keys: compositeKeys,
+      },
+      ...FI_BENCHMARK_SECTIONS.map((section) => ({
+        id: section.id,
+        label: section.label,
+        note: "Not weighted",
+        weighted: false,
+        keys: section.keys.map(String).filter((key) => !weightByKey.has(key)),
+      })),
+    ];
+    const extraGroupDefs = scoreGroups.filter(
+      (group) => !group.weighted && group.keys.some((key) => rowByKey.has(key))
+    );
+    const extraRowCount = (group: (typeof scoreGroups)[number]) =>
+      group.keys.filter((key) => rowByKey.has(key)).length;
+    const visibleGroups = scoreGroups.filter(
+      (group) => group.weighted || extraGroups.has(group.id)
+    );
 
     const renderMetricRow = (
       row: FiBenchmarkMetricRow,
@@ -842,6 +894,36 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
                   {row.label}
                 </span>
               </div>
+              {pillarByKey.get(String(row.key)) ? (
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "var(--fg-3)",
+                    marginTop: 1,
+                    paddingLeft: 17,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {pillarByKey.get(String(row.key))}
+                </div>
+              ) : null}
+            </div>
+            <div
+              style={{
+                textAlign: "right",
+                fontWeight: 700,
+                fontSize: "var(--fs-13)",
+                color: "var(--fg-2)",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {weightByKey.has(String(row.key)) ? (
+                `${weightByKey.get(String(row.key))}%`
+              ) : (
+                <span style={{ color: "var(--fg-4)", fontWeight: 500 }}>–</span>
+              )}
             </div>
             <div
               style={{
@@ -935,7 +1017,87 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
           fontFamily: FONT,
         }}
       >
-        <div style={{ minWidth: 760 }}>
+        <div style={{ minWidth: 830 }}>
+          {extraGroupDefs.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                padding: "12px 16px",
+                borderBottom: "1px solid var(--ax-gray-100)",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  letterSpacing: "0.09em",
+                  textTransform: "uppercase",
+                  color: "var(--fg-3)",
+                  marginRight: 4,
+                }}
+              >
+                More metrics
+              </span>
+              {extraGroupDefs.map((group) => {
+                const on = extraGroups.has(group.id);
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => toggleExtraGroup(group.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      height: 32,
+                      padding: "0 12px",
+                      borderRadius: 999,
+                      border: `1px ${on ? "solid" : "dashed"} var(--ax-cyan-200)`,
+                      background: on ? "var(--ax-cyan-50)" : "var(--t-panel)",
+                      color: on ? "var(--ax-cyan-700)" : "var(--fg-2)",
+                      fontFamily: FONT,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {on ? "✓" : "+"} {group.label}
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--fg-3)" }}>
+                      {extraRowCount(group)}
+                    </span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() =>
+                  setExtraGroups(
+                    extraGroups.size === extraGroupDefs.length
+                      ? new Set()
+                      : new Set(extraGroupDefs.map((group) => group.id))
+                  )
+                }
+                style={{
+                  marginLeft: "auto",
+                  border: "none",
+                  background: "none",
+                  fontFamily: FONT,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "var(--fg-link)",
+                  cursor: "pointer",
+                }}
+              >
+                {extraGroups.size === extraGroupDefs.length
+                  ? "Show weighted only"
+                  : `Show all ${extraGroupDefs.reduce((n, g) => n + extraRowCount(g), 0)}`}
+              </button>
+            </div>
+          )}
           {/* Header — single row, same nested grid as data rows */}
           <div
             style={{
@@ -948,6 +1110,7 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
             }}
           >
             <div style={th}>Metric</div>
+            <div style={{ ...th, textAlign: "right" }}>Weight</div>
             <div
               style={{ ...th, textAlign: "right", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
               title={targetPeriod ? `${targetName} · ${targetPeriod}` : targetName}
@@ -973,12 +1136,12 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
             <div style={{ ...th, textAlign: "center" }}>Rank</div>
           </div>
 
-          {FI_BENCHMARK_SECTIONS.map((section, sectionIndex) => {
+          {visibleGroups.map((section, sectionIndex) => {
             const sectionRows = section.keys
               .map((key) => rowByKey.get(key))
               .filter((row): row is FiBenchmarkMetricRow => row != null);
             if (sectionRows.length === 0) return null;
-            const isLastSection = sectionIndex === FI_BENCHMARK_SECTIONS.length - 1;
+            const isLastSection = sectionIndex === visibleGroups.length - 1;
             const isCollapsed = collapsedSections.has(section.id);
 
             return (
@@ -1021,6 +1184,39 @@ import { CompanyAvatar } from "@/components/CompanyAvatar";
                     ›
                   </span>
                   <span>{section.label}</span>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      letterSpacing: 0,
+                      textTransform: "none",
+                      color: "var(--fg-4)",
+                    }}
+                  >
+                    {section.note}
+                  </span>
+                  {!section.weighted && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExtraGroup(section.id);
+                      }}
+                      style={{
+                        marginLeft: "auto",
+                        border: "none",
+                        background: "none",
+                        fontFamily: FONT,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        letterSpacing: 0,
+                        textTransform: "none",
+                        color: "var(--fg-link)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Hide
+                    </button>
+                  )}
                 </div>
                 {!isCollapsed &&
                   sectionRows.map((row, index) =>

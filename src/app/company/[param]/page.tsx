@@ -3639,26 +3639,6 @@ const CompanyDetail = () => {
       letter-spacing: 0.35px !important;
       text-transform: uppercase !important;
     }
-    .company-grid-finance-primary.desktop-financial-metrics .fin-metric-period-header > :nth-child(3),
-    .company-grid-finance-primary.desktop-financial-metrics .fin-metric-period-source-col,
-    .company-grid-finance-secondary.desktop-financial-metrics .fin-metric-period-header > :nth-child(3),
-    .company-grid-finance-secondary.desktop-financial-metrics .fin-metric-period-source-col,
-    .mobile-financial-metrics .fin-metrics-card--primary .fin-metric-period-header > :nth-child(3),
-    .mobile-financial-metrics .fin-metrics-card--primary .fin-metric-period-source-col,
-    .mobile-financial-metrics .fin-metrics-card--secondary .fin-metric-period-header > :nth-child(3),
-    .mobile-financial-metrics .fin-metrics-card--secondary .fin-metric-period-source-col {
-      font-family: ${T.sans} !important;
-      font-size: ${FIN_METRIC_COMPACT_PERIOD_FONT_SIZE}px !important;
-      line-height: 1.4 !important;
-      font-weight: 500 !important;
-      color: ${T.muted} !important;
-      letter-spacing: 0.35px !important;
-      text-transform: uppercase !important;
-      text-align: center !important;
-      justify-self: stretch !important;
-      width: 100% !important;
-      min-width: 0 !important;
-    }
     /* Shared fin-metrics row typography (Financial + Subscription cards) */
     .company-grid-finance-primary.desktop-financial-metrics .info-row:not(.fin-metric-period-header) .fin-metric-value,
     .company-grid-finance-secondary.desktop-financial-metrics .info-row:not(.fin-metric-period-header) .fin-metric-value,
@@ -3682,24 +3662,6 @@ const CompanyDetail = () => {
       line-height: 1.35 !important;
       font-weight: 400 !important;
       color: ${T.muted} !important;
-    }
-    .company-grid-finance-primary.desktop-financial-metrics .info-row:not(.income-statement-row):not(.fin-metric-period-header) > :nth-child(3),
-    .company-grid-finance-primary.desktop-financial-metrics .info-row:not(.fin-metric-period-header) .fin-metric-source-col,
-    .company-grid-finance-secondary.desktop-financial-metrics .info-row:not(.income-statement-row):not(.fin-metric-period-header) > :nth-child(3),
-    .company-grid-finance-secondary.desktop-financial-metrics .info-row:not(.fin-metric-period-header) .fin-metric-source-col,
-    .mobile-financial-metrics .fin-metrics-card--primary .info-row:not(.income-statement-row):not(.fin-metric-period-header) > :nth-child(3),
-    .mobile-financial-metrics .fin-metrics-card--primary .info-row:not(.fin-metric-period-header) .fin-metric-source-col,
-    .mobile-financial-metrics .fin-metrics-card--secondary .info-row:not(.income-statement-row):not(.fin-metric-period-header) > :nth-child(3),
-    .mobile-financial-metrics .fin-metrics-card--secondary .info-row:not(.fin-metric-period-header) .fin-metric-source-col {
-      font-family: ${T.sans} !important;
-      font-size: ${FIN_METRIC_COMPACT_BODY_FONT_SIZE}px !important;
-      line-height: 1.35 !important;
-      font-weight: 400 !important;
-      color: ${T.muted} !important;
-      text-align: center !important;
-      justify-self: stretch !important;
-      width: 100% !important;
-      min-width: 0 !important;
     }
     /* Income Statement — table layout; year headers align with values (primary card only) */
     .company-grid-finance-primary.desktop-financial-metrics .income-statement-grid th,
@@ -4537,11 +4499,6 @@ const CompanyDetail = () => {
                   <PeersTargetsCard
                     peers={peersAndTargets?.peers.items ?? []}
                     targets={peersAndTargets?.acquisition_targets.items ?? []}
-                    onOpenSection={
-                      hasFinancialMetricsCardData(financialMetricsCardRows)
-                        ? () => openProfileTab("Financial Intelligence")
-                        : undefined
-                    }
                     onBenchmark={
                       hasFinancialMetricsCardData(financialMetricsCardRows)
                         ? () => {

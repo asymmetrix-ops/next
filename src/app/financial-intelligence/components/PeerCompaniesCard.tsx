@@ -15,6 +15,8 @@ interface PeerCompaniesCardProps {
   excludedPeers: FiCompanyRow[];
   excludedIds: number[];
   manuallyAddedIds?: number[];
+  /** Curated "Peers & competitors" currently in the peer set (empty = no grouping). */
+  curatedIds?: number[];
   onExclude: (companyId: number) => void;
   onRestorePeer: (companyId: number) => void;
   onRestoreAll: () => void;
@@ -32,6 +34,7 @@ export function PeerCompaniesCard({
   excludedPeers,
   excludedIds,
   manuallyAddedIds = [],
+  curatedIds = [],
   onExclude,
   onRestorePeer,
   onRestoreAll,
@@ -42,6 +45,19 @@ export function PeerCompaniesCard({
   onPickAddResult,
 }: PeerCompaniesCardProps) {
   const manuallyAddedSet = new Set(manuallyAddedIds);
+  const curatedSet = new Set(curatedIds);
+  // Group into "Peers & competitors" and "Filter matches" only when both can occur.
+  const grouped = curatedSet.size > 0;
+  const curatedPeers = grouped ? peers.filter((p) => curatedSet.has(p.company_id)) : [];
+  const otherPeers = grouped ? peers.filter((p) => !curatedSet.has(p.company_id)) : peers;
+  const sections: Array<{ label: string | null; note?: string; rows: FiCompanyRow[] }> = grouped
+    ? [
+        { label: "Peers & competitors", note: "Curated by Asymmetrix", rows: curatedPeers },
+        ...(otherPeers.length > 0
+          ? [{ label: "Filter matches", rows: otherPeers }]
+          : []),
+      ]
+    : [{ label: null, rows: peers }];
 
   return (
     <div
@@ -149,7 +165,42 @@ export function PeerCompaniesCard({
             No peers in the current benchmark set.
           </div>
         ) : (
-          peers.map((peer) => {
+          sections.flatMap((section) => [
+            ...(section.label
+              ? [
+                  <div
+                    key={`section-${section.label}`}
+                    style={{
+                      gridColumn: "1 / -1",
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "7px 10px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: "0.09em",
+                      textTransform: "uppercase",
+                      color: "var(--fg-3)",
+                      background: "var(--ax-gray-25)",
+                      borderBottom: "1px solid var(--ax-gray-100)",
+                    }}
+                  >
+                    {section.label} · {section.rows.length}
+                    {section.note ? (
+                      <span
+                        style={{
+                          marginLeft: "auto",
+                          letterSpacing: 0,
+                          textTransform: "none",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {section.note}
+                      </span>
+                    ) : null}
+                  </div>,
+                ]
+              : []),
+            ...section.rows.map((peer) => {
             const vintageMismatch = target
               ? hasFinancialPeriodMismatch(target, peer)
               : false;
@@ -231,7 +282,8 @@ export function PeerCompaniesCard({
                 </button>
               </div>
             );
-          })
+          }),
+          ])
         )}
       </div>
 

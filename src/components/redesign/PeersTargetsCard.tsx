@@ -8,8 +8,10 @@ import CompanyLogo from "@/components/investor/CompanyLogo";
 import { BulkPortfolioActionToolbar } from "@/components/search/BulkPortfolioActionToolbar";
 import { CountryFlagImg } from "@/components/corporate-events/CorporateEventPartyLink";
 import { COUNTRY_FLAG_INLINE_SIZE_PX } from "@/lib/dealRadar";
+import { DataSourceTag } from "@/components/tags/DataSourceTag";
 import {
   formatPeerRevenue,
+  peerRevenueSourceLabel,
   sortByRevenueDesc,
   type PeerTargetItem,
 } from "@/lib/companyPeersAndTargets";
@@ -23,7 +25,7 @@ import {
 type TabId = "peers" | "targets";
 
 const VISIBLE_ROWS = 6;
-const GRID_COLS = "minmax(180px, 2.2fr) minmax(110px, 1.4fr) minmax(90px, 1fr) minmax(90px, 0.9fr)";
+const GRID_COLS = "minmax(180px, 2.2fr) minmax(110px, 1.4fr) minmax(90px, 1fr) minmax(120px, 1fr)";
 
 const TOOLTIP_TEXT =
   "Lists are generated from public sources and reviewed by the Asymmetrix research team before they appear here.";
@@ -31,9 +33,8 @@ const TOOLTIP_TEXT =
 type Props = {
   peers: PeerTargetItem[];
   targets: PeerTargetItem[];
+  /** Opens the Financial Intelligence benchmarking view ("Benchmark against peers" button only). */
   onBenchmark?: () => void;
-  /** Opens the Financial Intelligence tab (title + top-right arrow). */
-  onOpenSection?: () => void;
 };
 
 const headCell: React.CSSProperties = {
@@ -156,14 +157,28 @@ function Row({
         )}
       </div>
       <div>{item.ownership?.trim() ? <OwnershipTag value={item.ownership.trim()} /> : null}</div>
-      <div style={{ fontFamily: T.sans, fontSize: 12.5, color: T.ink2, whiteSpace: "nowrap" }}>
-        {formatPeerRevenue(item)}
+      <div
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          columnGap: 6,
+          minWidth: 0,
+          fontFamily: T.sans,
+          fontSize: 12.5,
+          color: T.ink2,
+          whiteSpace: "nowrap",
+        }}
+      >
+        <span>{formatPeerRevenue(item)}</span>
+        {peerRevenueSourceLabel(item) ? (
+          <DataSourceTag compact label={peerRevenueSourceLabel(item)} />
+        ) : null}
       </div>
     </div>
   );
 }
 
-export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }: Props) {
+export function PeersTargetsCard({ peers, targets, onBenchmark }: Props) {
   const sortedPeers = useMemo(() => sortByRevenueDesc(peers), [peers]);
   const sortedTargets = useMemo(() => sortByRevenueDesc(targets), [targets]);
 
@@ -201,6 +216,9 @@ export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }:
   const expanded = showAll[active];
   const rows = expanded ? list : list.slice(0, VISIBLE_ROWS);
   const canBenchmark = active === "peers" && onBenchmark != null;
+  const hasMore = list.length > VISIBLE_ROWS;
+  const activeTabLabel = active === "peers" ? "Peers & Competitors" : "Acquisition Targets";
+  const showFullList = () => setShowAll((s) => ({ ...s, [active]: true }));
 
   return (
     <LinkPanel>
@@ -229,11 +247,11 @@ export function PeersTargetsCard({ peers, targets, onBenchmark, onOpenSection }:
             </button>
           ))}
         </div>
-        {onOpenSection && (
+        {hasMore && (
           <button
             type="button"
-            onClick={onOpenSection}
-            aria-label="Open Financial Intelligence"
+            onClick={showFullList}
+            aria-label={`View full ${activeTabLabel} list`}
             style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 14, color: T.azure, lineHeight: 1, padding: "2px 4px" }}
           >
             →

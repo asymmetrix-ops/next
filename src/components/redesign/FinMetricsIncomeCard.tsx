@@ -32,6 +32,7 @@ import {
   type FinancialMetricSection,
   type FinancialMetricsCardData,
 } from "@/lib/buildFinancialMetricsSections";
+import { truncateIncomeStatementRowsForCard } from "@/lib/incomeStatement";
 import { FinancialsCurrencyToggle } from "@/components/company/FinancialsCurrencyToggle";
 import type { CurrencyDisplayMode, FxToggleConfig } from "@/lib/financialsCurrencyToggle";
 import type { CurrencyMode } from "@/types/financials";
@@ -171,16 +172,26 @@ function MetricSectionBody({
   );
 }
 
-function ViewMoreArrow({ onClick }: { onClick: () => void }) {
+function ViewMoreArrow({
+  onClick,
+  label,
+}: {
+  onClick: () => void;
+  /** Shown before the arrow, e.g. "View more" when the table was truncated. */
+  label?: string;
+}) {
   return (
     <button
       type="button"
-      aria-label="View full financial metrics"
+      aria-label={label || "View full financial metrics"}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
       style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
         background: "transparent",
         border: "none",
         cursor: "pointer",
@@ -189,9 +200,11 @@ function ViewMoreArrow({ onClick }: { onClick: () => void }) {
         fontWeight: 500,
         lineHeight: 1,
         padding: "0 2px",
+        whiteSpace: "nowrap",
       }}
     >
-      →
+      {label ? <span>{label}</span> : null}
+      <span aria-hidden="true">→</span>
     </button>
   );
 }
@@ -202,6 +215,7 @@ function TabHeader<T extends string>({
   onTabChange,
   suffixForTab,
   onViewMore,
+  viewMoreLabel,
   fxToggleConfig,
   currencyMode,
   onCurrencyModeChange,
@@ -211,6 +225,8 @@ function TabHeader<T extends string>({
   onTabChange: (tab: T) => void;
   suffixForTab?: (tabId: T) => string | undefined;
   onViewMore?: () => void;
+  /** Text shown next to the "view more" arrow, e.g. "View more" when data was truncated. */
+  viewMoreLabel?: string;
   fxToggleConfig?: FxToggleConfig | null;
   currencyMode?: CurrencyMode;
   onCurrencyModeChange?: (mode: CurrencyMode) => void;
@@ -276,7 +292,9 @@ function TabHeader<T extends string>({
             }
           />
         ) : null}
-        {onViewMore ? <ViewMoreArrow onClick={onViewMore} /> : null}
+        {onViewMore ? (
+          <ViewMoreArrow onClick={onViewMore} label={viewMoreLabel} />
+        ) : null}
       </div>
     </div>
   );
@@ -328,6 +346,15 @@ function PrimaryFinCard({
     ? selectedTab
     : tabs[0]?.id ?? "metrics";
 
+  // The compact card only shows the 2 most recent fiscal years; the arrow
+  // doubles as "View more" (full history) whenever earlier years exist.
+  const { rows: visibleIncomeStatementRows, hasMore: hasMoreIncomeYears } = useMemo(
+    () => truncateIncomeStatementRowsForCard(incomeStatementRows),
+    [incomeStatementRows]
+  );
+  const viewMoreLabel =
+    activeTab === "income" && hasMoreIncomeYears && onViewMore ? "View more" : undefined;
+
   if (tabs.length === 0) return null;
 
   return (
@@ -337,6 +364,7 @@ function PrimaryFinCard({
         activeTab={activeTab}
         onTabChange={setSelectedTab}
         onViewMore={onViewMore}
+        viewMoreLabel={viewMoreLabel}
         fxToggleConfig={fxToggleConfig}
         currencyMode={currencyMode}
         onCurrencyModeChange={onCurrencyModeChange}
@@ -353,7 +381,7 @@ function PrimaryFinCard({
       ) : activeTab === "income" && hasIncomeStatement ? (
         <div style={fillGridCell ? { flex: 1, minHeight: 0, overflow: "auto" } : undefined}>
           <IncomeStatementTable
-            rows={incomeStatementRows}
+            rows={visibleIncomeStatementRows}
             currency={incomeStatementCurrency}
             currencyMode={currencyMode ?? "preferred"}
           />

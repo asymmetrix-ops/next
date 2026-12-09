@@ -91,6 +91,11 @@ const tdLabelStyle: React.CSSProperties = {
   color: T.ink2,
 };
 
+/** Horizontal breathing room that used to live on the table's outer wrapper.
+ * Moved onto the first/last cells so the <thead> row's gray background can
+ * span the full card width edge-to-edge instead of leaving white gutters. */
+const EDGE_PAD = 16;
+
 function incomeStatementValueStyle(display: string): React.CSSProperties {
   const isEmpty = display === "-" || display === "—";
   return {
@@ -128,7 +133,7 @@ export function IncomeStatementTable({
     <div
       className="income-statement-table"
       style={{
-        padding: "0 16px 8px",
+        paddingBottom: 8,
         overflowX: "auto",
       }}
     >
@@ -136,15 +141,23 @@ export function IncomeStatementTable({
         className="income-statement-grid"
         style={{
           width: "100%",
-          minWidth: periodCount > 4 ? `${periodCount * 100 + 80}px` : undefined,
+          minWidth: periodCount > 4 ? `${periodCount * 100 + 80 + EDGE_PAD * 2}px` : undefined,
           borderCollapse: "collapse",
           tableLayout: "fixed",
         }}
       >
         <colgroup>
-          <col style={{ width: `${labelColPct}%` }} />
-          {orderedRows.map((row) => (
-            <col key={row.id} style={{ width: `${valueColPct}%` }} />
+          <col style={{ width: `calc(${labelColPct}% - ${EDGE_PAD}px)` }} />
+          {orderedRows.map((row, i) => (
+            <col
+              key={row.id}
+              style={{
+                width:
+                  i === orderedRows.length - 1
+                    ? `calc(${valueColPct}% - ${EDGE_PAD}px)`
+                    : `${valueColPct}%`,
+              }}
+            />
           ))}
         </colgroup>
         <thead>
@@ -154,9 +167,16 @@ export function IncomeStatementTable({
               borderBottom: `1px solid ${T.hair}`,
             }}
           >
-            <th style={{ ...thStyle, textAlign: "left", paddingLeft: 0 }} />
-            {orderedRows.map((row) => (
-              <th key={row.id} style={thStyle}>
+            <th style={{ ...thStyle, textAlign: "left", paddingLeft: EDGE_PAD }} />
+            {orderedRows.map((row, i) => (
+              <th
+                key={row.id}
+                style={
+                  i === orderedRows.length - 1
+                    ? { ...thStyle, paddingRight: EDGE_PAD }
+                    : thStyle
+                }
+              >
                 {formatPeriod(row)}
               </th>
             ))}
@@ -174,14 +194,18 @@ export function IncomeStatementTable({
                     : `1px solid ${T.hair}`,
               }}
             >
-              <td style={tdLabelStyle}>{metric.label}</td>
-              {orderedRows.map((row) => {
+              <td style={{ ...tdLabelStyle, paddingLeft: EDGE_PAD }}>{metric.label}</td>
+              {orderedRows.map((row, i) => {
                 const display = metric.getValue(row);
                 return (
                   <td
                     key={`${row.id}-${metric.label}`}
                     className={FIN_METRIC_VALUE_CLASS}
-                    style={incomeStatementValueStyle(display)}
+                    style={
+                      i === orderedRows.length - 1
+                        ? { ...incomeStatementValueStyle(display), paddingRight: EDGE_PAD }
+                        : incomeStatementValueStyle(display)
+                    }
                   >
                     {display === "-" || display === "—" ? (
                       display
