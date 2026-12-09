@@ -55,7 +55,6 @@ import {
   FIN_METRIC_COMPACT_BODY_FONT_SIZE,
   FIN_METRIC_COMPACT_PERIOD_FONT_SIZE,
   FIN_METRIC_COMPACT_LABEL_COL_WIDTH,
-  FIN_METRIC_SOURCE_COL_WIDTH,
 } from "@/components/redesign/primitives";
 import {
   FinMetricsIncomeCard,
@@ -3495,7 +3494,7 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
     .mobile-financial-metrics .fin-metrics-card--primary .info-row:not(.income-statement-row):not(.fin-metric-period-header),
     .mobile-financial-metrics .fin-metrics-card--secondary .info-row:not(.income-statement-row):not(.fin-metric-period-header) {
       padding: 4px 0 !important;
-      grid-template-columns: ${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr ${FIN_METRIC_SOURCE_COL_WIDTH}px !important;
+      grid-template-columns: ${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr !important;
       column-gap: 8px !important;
       align-items: center !important;
     }
@@ -3504,7 +3503,7 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
     .mobile-financial-metrics .fin-metrics-card--primary .fin-metric-period-header,
     .mobile-financial-metrics .fin-metrics-card--secondary .fin-metric-period-header {
       padding: 6px 14px 4px !important;
-      grid-template-columns: ${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr ${FIN_METRIC_SOURCE_COL_WIDTH}px !important;
+      grid-template-columns: ${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr !important;
       column-gap: 8px !important;
       align-items: center !important;
     }

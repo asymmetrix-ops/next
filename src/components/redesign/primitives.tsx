@@ -139,7 +139,7 @@ export const FIN_METRIC_SOURCE_COL_WIDTH = 80;
 
 /** Single grid for both fin-metrics cards so stacked columns align. */
 export const FIN_METRIC_GRID_COLS =
-  `${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr ${FIN_METRIC_SOURCE_COL_WIDTH}px`;
+  `${FIN_METRIC_COMPACT_LABEL_COL_WIDTH}px 1fr`;
 
 /** @deprecated alias — use FIN_METRIC_GRID_COLS */
 export const FIN_METRIC_COMPACT_GRID_COLS = FIN_METRIC_GRID_COLS;

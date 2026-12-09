@@ -15,8 +15,6 @@ import {
   FIN_METRIC_VALUE_CLASS,
   finMetricValueColStyle,
   finMetricValueColorForSource,
-  finMetricSourceColStyle,
-  finMetricPeriodSourceColStyle,
   finMetricsContentXPad,
   finMetricsPeriodHeaderStyle,
   FIN_METRIC_GRID_COLS,
@@ -27,6 +25,7 @@ import {
   IncomeStatementTable,
   type IncomeStatementRow,
 } from "./IncomeStatementSection";
+import { DataSourceTag } from "@/components/tags/DataSourceTag";
 import {
   financialSectionHasData,
   type FinancialMetricRow,
@@ -67,14 +66,12 @@ function PeriodHeader({ period }: { period?: string }) {
     >
       <span />
       <span className="fin-metric-period-col" style={finMetricPeriodColStyle}>{period}</span>
-      <span className="fin-metric-period-source-col" style={finMetricPeriodSourceColStyle}>
-        Source
-      </span>
     </div>
   );
 }
 
 function MetricRow({ row, last }: { row: FinancialMetricRow; last?: boolean }) {
+  const hasValue = !["", "-", "—"].includes(row.value.trim());
   return (
     <div
       className="info-row"
@@ -98,10 +95,19 @@ function MetricRow({ row, last }: { row: FinancialMetricRow; last?: boolean }) {
           color: finMetricValueColorForSource(row.source),
         }}
       >
-        {row.value}
-      </span>
-      <span className="fin-metric-source-col" style={finMetricSourceColStyle}>
-        {row.source}
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            columnGap: 6,
+            rowGap: 2,
+          }}
+        >
+          <span>{row.value}</span>
+          {hasValue ? <DataSourceTag label={row.source} /> : null}
+        </span>
       </span>
     </div>
   );
