@@ -90,9 +90,12 @@ function ValueCell({
     <div
       style={{
         display: "flex",
-        flexDirection: "column",
+        flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
-        gap: 4,
+        justifyContent: "center",
+        columnGap: 6,
+        rowGap: 2,
       }}
     >
       <span

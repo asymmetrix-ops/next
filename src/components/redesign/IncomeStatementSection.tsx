@@ -181,11 +181,22 @@ export function IncomeStatementTable({
                     className={FIN_METRIC_VALUE_CLASS}
                     style={incomeStatementValueStyle(display)}
                   >
-                    {display}
-                    {display === "-" || display === "—" ? null : (
-                      <div style={{ marginTop: 3 }}>
+                    {display === "-" || display === "—" ? (
+                      display
+                    ) : (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexWrap: "wrap",
+                          columnGap: 6,
+                          rowGap: 2,
+                        }}
+                      >
+                        <span>{display}</span>
                         <DataSourceTag label="Public" />
-                      </div>
+                      </span>
                     )}
                   </td>
                 );

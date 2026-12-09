@@ -13,7 +13,7 @@ export function dataSourceTone(label: string): TagTone {
   return SOURCE_TONES[label.trim().toLowerCase()] ?? DEAL_TYPE_TONE;
 }
 
-/** Small pill under a figure. The text is exactly the label the API returned; null/empty renders nothing. */
+/** Small pill beside a figure. The text is exactly the label the API returned; null/empty renders nothing. */
 export function DataSourceTag({ label }: { label: string | null | undefined }) {
   const text = label?.trim();
   if (!text) return null;
