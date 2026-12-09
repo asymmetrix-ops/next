@@ -134,7 +134,7 @@ export function IncomeStatementTable({
         className="income-statement-grid"
         style={{
           width: "100%",
-          minWidth: `${periodCount * 112 + 96}px`,
+          minWidth: periodCount > 4 ? `${periodCount * 72 + 96}px` : undefined,
           borderCollapse: "collapse",
           tableLayout: "fixed",
         }}
@@ -189,9 +189,9 @@ export function IncomeStatementTable({
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          flexWrap: "nowrap",
-                          whiteSpace: "nowrap",
+                          flexWrap: "wrap",
                           columnGap: 6,
+                          rowGap: 2,
                         }}
                       >
                         <span>{display}</span>
