@@ -54,67 +54,85 @@ const metaStyle: React.CSSProperties = {
 
 function PartyLinks({
   links,
-  maxVisible,
+  maxVisible = 3,
 }: {
   links: PartyLink[];
   maxVisible?: number;
 }) {
-  const [expanded, setExpanded] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
   if (links.length === 0) return <>Not Available</>;
-  const showAll = expanded || !maxVisible;
-  const visible = showAll ? links : links.slice(0, maxVisible);
-  const extra = !showAll ? Math.max(0, links.length - maxVisible!) : 0;
+  const visible = links.slice(0, maxVisible);
+  const extra = Math.max(0, links.length - maxVisible);
+  const renderLink = (item: PartyLink, idx: number) =>
+    item.href ? (
+      <a key={`${item.name}-${item.id ?? idx}`} href={item.href} style={entityLinkStyle}>
+        {item.name}
+      </a>
+    ) : (
+      <span key={`${item.name}-${item.id ?? idx}`}>{item.name}</span>
+    );
   return (
     <>
       {visible.map((item, idx) => (
-        <span key={`${item.name}-${item.id ?? idx}`}>
-          {item.href ? (
-            <a href={item.href} style={entityLinkStyle}>
-              {item.name}
-            </a>
-          ) : (
-            <span>{item.name}</span>
-          )}
+        <React.Fragment key={`${item.name}-${item.id ?? idx}`}>
+          {renderLink(item, idx)}
           {idx < visible.length - 1 ? ", " : ""}
-        </span>
+        </React.Fragment>
       ))}
       {extra > 0 ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          style={{
-            marginLeft: 4,
-            fontSize: 11,
-            fontWeight: 600,
-            color: PARTY_LINK_COLOR,
-            background: "none",
-            border: "none",
-            padding: 0,
-            cursor: "pointer",
-            textDecoration: "underline",
-          }}
+        <span
+          style={{ position: "relative", display: "inline-block", marginLeft: 6 }}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
         >
-          +{extra}
-        </button>
-      ) : null}
-      {showAll && maxVisible && links.length > maxVisible ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(false)}
-          style={{
-            marginLeft: 4,
-            fontSize: 11,
-            fontWeight: 600,
-            color: PARTY_LABEL_COLOR,
-            background: "none",
-            border: "none",
-            padding: 0,
-            cursor: "pointer",
-            textDecoration: "underline",
-          }}
-        >
-          Show less
-        </button>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              lineHeight: 1,
+              padding: "3px 7px",
+              borderRadius: 999,
+              border: `1px solid ${T.hair}`,
+              background: "none",
+              color: PARTY_LINK_COLOR,
+              cursor: "pointer",
+            }}
+          >
+            +{extra}
+          </button>
+          {open ? (
+            <span
+              style={{
+                position: "absolute",
+                top: "100%",
+                left: 0,
+                paddingTop: 4,
+                zIndex: 50,
+              }}
+            >
+              <span
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                  minWidth: 160,
+                  maxWidth: 280,
+                  padding: "8px 10px",
+                  background: "#fff",
+                  border: `1px solid ${T.hair}`,
+                  borderRadius: 6,
+                  boxShadow: "0 4px 14px rgba(0,0,0,0.12)",
+                  textAlign: "left",
+                }}
+              >
+                {links.map((item, idx) => renderLink(item, idx))}
+              </span>
+            </span>
+          ) : null}
+        </span>
       ) : null}
     </>
   );
@@ -244,6 +262,7 @@ function extractTargetLinks(
             href={href}
             entity={tgt as unknown as Record<string, unknown>}
             linkStyle={entityLinkStyle}
+            stackFlag={false}
           />
           {i < arr.length - 1 ? ", " : ""}
         </span>
@@ -630,8 +649,6 @@ export function CorporateEventDetailsColumn({
   const newEvent = event as {
     description?: string;
     announcement_date?: string;
-    target_hq_country?: string | null;
-    target_hq?: string | null;
     target_counterparty?: {
       new_company?: { _location?: { Country?: string } };
       _new_company?: { _location?: { Country?: string } };
@@ -645,13 +662,6 @@ export function CorporateEventDetailsColumn({
   const description =
     newEvent.description || legacyEvent.description || "Not available";
   const dateRaw = newEvent.announcement_date || legacyEvent.announcement_date;
-  const targetCountry =
-    (typeof newEvent.target_hq_country === "string" &&
-      newEvent.target_hq_country.trim()) ||
-    (typeof newEvent.target_hq === "string" && newEvent.target_hq.trim()) ||
-    newEvent.target_counterparty?.new_company?._location?.Country ||
-    newEvent.target_counterparty?._new_company?._location?.Country ||
-    "Not Available";
 
   return (
     <div style={{ minWidth: 0 }}>
@@ -673,10 +683,7 @@ export function CorporateEventDetailsColumn({
       ) : (
         <span style={{ lineHeight: 1.45 }}>{description}</span>
       )}
-      <div style={metaStyle}>Date: {formatCorporateEventDate(dateRaw)}</div>
-      <div style={{ ...metaStyle, marginTop: 2 }}>
-        Target HQ: {targetCountry}
-      </div>
+      <div style={metaStyle}>{formatCorporateEventDate(dateRaw)}</div>
     </div>
   );
 }
@@ -731,7 +738,6 @@ export function CorporateEventPartiesColumn({
             label="Seller(s)"
             links={collectSellers(event)}
             align={align}
-            maxVisible={3}
           />
         </>
       )}
@@ -813,6 +819,7 @@ export function CorporateEventDealDetailsColumn({
       evCurrency={evCurrency}
       evBandFallback={evBandFallback}
       align={align}
+      hideDealTypeLabel
     />
   );
 }

@@ -36,6 +36,8 @@ export interface CorporateEventDealMetricsProps {
   align?: "left" | "center";
   // List views show deal type and funding stage as plain text, not tags
   plainDealType?: boolean;
+  // Hide the "Deal Type:" prefix (tags sit side by side on one line)
+  hideDealTypeLabel?: boolean;
 }
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -80,6 +82,7 @@ export const CorporateEventDealMetrics: React.FC<
   evBandFallback,
   align = "left",
   plainDealType = false,
+  hideDealTypeLabel = false,
 }) => {
   const hasAmountNumeric = hasNumericAmount(amountMillions);
   const hasAmountDisplay = isNonEmptyString(amountDisplay);
@@ -114,7 +117,11 @@ export const CorporateEventDealMetrics: React.FC<
             : { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: align === "center" ? "center" : "flex-start", columnGap: 6, rowGap: 4 }),
         }}
       >
-        <strong style={{ whiteSpace: "nowrap" }}>Deal Type:</strong>{" "}
+        {!hideDealTypeLabel && (
+          <>
+            <strong style={{ whiteSpace: "nowrap" }}>Deal Type:</strong>{" "}
+          </>
+        )}
         {plainDealType ? (
           [dealType, fundingStage].filter(isNonEmptyString).join(", ")
         ) : isNonEmptyString(dealType) || isNonEmptyString(fundingStage) ? (
