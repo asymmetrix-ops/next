@@ -71,7 +71,9 @@ function PeriodHeader({ period }: { period?: string }) {
 }
 
 function MetricRow({ row, last }: { row: FinancialMetricRow; last?: boolean }) {
-  const hasValue = !["", "-", "—"].includes(row.value.trim());
+  const isBlank = (v: string) =>
+    ["", "-", "—", "not available"].includes(v.trim().toLowerCase());
+  const showTag = !isBlank(row.value) && !isBlank(row.source);
   return (
     <div
       className="info-row"
@@ -100,13 +102,13 @@ function MetricRow({ row, last }: { row: FinancialMetricRow; last?: boolean }) {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            flexWrap: "wrap",
-            columnGap: 6,
-            rowGap: 2,
+            flexWrap: "nowrap",
+            whiteSpace: "nowrap",
+            columnGap: 8,
           }}
         >
           <span>{row.value}</span>
-          {hasValue ? <DataSourceTag label={row.source} /> : null}
+          {showTag ? <DataSourceTag label={row.source} /> : null}
         </span>
       </span>
     </div>
