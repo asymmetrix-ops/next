@@ -93,11 +93,11 @@ function ValueCell({
       style={{
         display: "flex",
         flexDirection: "row",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
+        whiteSpace: "nowrap",
         alignItems: "center",
         justifyContent: "center",
         columnGap: 6,
-        rowGap: 2,
       }}
     >
       <span

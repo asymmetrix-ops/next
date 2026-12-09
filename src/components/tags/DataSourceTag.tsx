@@ -14,13 +14,20 @@ export function dataSourceTone(label: string): TagTone {
 }
 
 /** Small pill beside a figure. The text is exactly the label the API returned; null/empty renders nothing. */
-export function DataSourceTag({ label }: { label: string | null | undefined }) {
+export function DataSourceTag({
+  label,
+  compact = false,
+}: {
+  label: string | null | undefined;
+  /** Tighter pill for narrow table columns. */
+  compact?: boolean;
+}) {
   const text = label?.trim();
   if (!text) return null;
   const tone = dataSourceTone(text);
   return (
     <span
-      className="inline-block rounded-full border text-[11px] font-medium px-2 py-0.5"
+      className={`inline-block shrink-0 whitespace-nowrap rounded-full border font-medium ${compact ? "text-[10px] px-1.5 py-px" : "text-[11px] px-2 py-0.5"}`}
       style={{ backgroundColor: tone.fill, color: tone.text, borderColor: tone.border }}
     >
       {text}

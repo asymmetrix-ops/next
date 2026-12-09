@@ -82,7 +82,7 @@ const thStyle: React.CSSProperties = {
 
 const tdLabelStyle: React.CSSProperties = {
   ...finMetricLabelStyle,
-  padding: "4px 8px 4px 0",
+  padding: "4px 4px 4px 0",
   textAlign: "left",
   whiteSpace: "normal",
   lineHeight: 1.35,
@@ -99,7 +99,7 @@ function incomeStatementValueStyle(display: string): React.CSSProperties {
     fontWeight: isEmpty ? 600 : 700,
     color: isEmpty ? T.faint : T.ink,
     fontVariantNumeric: "tabular-nums",
-    padding: "4px 8px",
+    padding: "4px 2px",
     textAlign: "center",
   };
 }
@@ -121,7 +121,7 @@ export function IncomeStatementTable({
   const periodCount = orderedRows.length;
   // Give the line-item label column more room than the value columns so it
   // doesn't get squeezed to the same width on narrow (mobile) cards.
-  const labelColPct = periodCount <= 2 ? 40 : periodCount <= 4 ? 34 : 28;
+  const labelColPct = periodCount <= 2 ? 34 : periodCount <= 4 ? 24 : 20;
   const valueColPct = (100 - labelColPct) / periodCount;
 
   return (
@@ -136,7 +136,7 @@ export function IncomeStatementTable({
         className="income-statement-grid"
         style={{
           width: "100%",
-          minWidth: periodCount > 4 ? `${periodCount * 72 + 96}px` : undefined,
+          minWidth: periodCount > 4 ? `${periodCount * 100 + 80}px` : undefined,
           borderCollapse: "collapse",
           tableLayout: "fixed",
         }}
@@ -191,13 +191,13 @@ export function IncomeStatementTable({
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          flexWrap: "wrap",
-                          columnGap: 6,
-                          rowGap: 2,
+                          flexWrap: "nowrap",
+                          whiteSpace: "nowrap",
+                          columnGap: 4,
                         }}
                       >
                         <span>{display}</span>
-                        <DataSourceTag label={metric.getSource(row) ?? "Public"} />
+                        <DataSourceTag compact label={metric.getSource(row) ?? "Public"} />
                       </span>
                     )}
                   </td>
