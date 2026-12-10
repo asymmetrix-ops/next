@@ -131,7 +131,9 @@ export async function bulkCreateListWithEntities(
     entity_ids: first,
     ...(input.savedFilterId ? { saved_filter_id: input.savedFilterId } : {}),
     ...(input.keepSynced ? { keep_synced: true, notify: true } : {}),
-    ...(input.keepSynced && !input.savedFilterId && input.filters
+    // The filter payload (filters_sql, query, columns, has_* flags) travels with the create call itself,
+    // so the list's linked filter row never depends on page state read after the request.
+    ...(input.filters && Object.keys(input.filters).length > 0
       ? { filters: input.filters }
       : {}),
     ...toSourcePayload(source),

@@ -195,13 +195,18 @@ export function BulkAddToPortfolioModal({
         Boolean(filtersSource) &&
         (hasFilters ?? true);
       let linkedFilterId = savedFilterId ?? null;
+      // Snapshot now so the same payload goes to both the filter row and the create-list call.
+      const filtersSnapshot =
+        capturesFilters && filtersSource
+          ? (JSON.parse(JSON.stringify(filtersSource.filters ?? {})) as Record<string, unknown>)
+          : undefined;
       if (capturesFilters && filtersSource) {
         const savedFilter = await createSavedFilter({
           entityType,
           name:
             filtersSource.name?.trim() ||
             (action.mode === "new_list" ? action.name : plural),
-          filters: filtersSource.filters,
+          filters: filtersSnapshot,
           source: "list",
         });
         if (!savedFilter?.id) throw new Error("Could not save the filters for this list.");
@@ -215,11 +220,12 @@ export function BulkAddToPortfolioModal({
         {
           savedFilterId: linkedFilterId,
           keepSynced: wantsSync,
-          filters: undefined,
+          filters: filtersSnapshot,
           source:
             resolveEntityIds && filtersSource
               ? {
                   ...filtersSource,
+                  filters: filtersSnapshot ?? filtersSource.filters,
                   savedFilterId: linkedFilterId,
                 }
               : undefined,

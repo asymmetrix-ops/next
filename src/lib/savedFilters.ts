@@ -26,6 +26,15 @@ export async function createSavedFilter(input: {
   /** "list" marks a filter captured for a smart list (not one the user saved by hand). */
   source?: "list";
 }): Promise<SavedFilter> {
+  if (
+    input.source === "list" &&
+    (!input.filters ||
+      typeof input.filters !== "object" ||
+      Object.keys(input.filters as Record<string, unknown>).length === 0)
+  ) {
+    // Never persist an empty filter row for a smart list.
+    throw new Error("The current filters could not be read, so the list was not created. Please try again.");
+  }
   return (await xanoRequest("/saved_filters", "POST", {
     entity_type: input.entityType,
     name: input.name.trim(),

@@ -119,19 +119,22 @@ export function BulkPortfolioActionToolbar({
       // A list made from all results of applied filters saves them first and links to them.
       let options: Parameters<typeof bulkAddEntitiesToPortfolio>[4];
       if (action.mode === "new_list" && fromAllResults && filterCtx) {
+        // Snapshot now: the page may reset its filter state once the list is saved.
+        const filtersSnapshot = JSON.parse(JSON.stringify(filterCtx.filters)) as Record<string, unknown>;
         const savedFilter = await createSavedFilter({
           entityType,
           name:
-            suggestSavedFilterName(filterCtx.entityPlural, filterCtx.filters) ||
+            suggestSavedFilterName(filterCtx.entityPlural, filtersSnapshot) ||
             action.name,
-          filters: filterCtx.filters,
+          filters: filtersSnapshot,
           source: "list",
         });
         if (!savedFilter?.id) throw new Error("Could not save the filters for this list.");
         options = {
           savedFilterId: savedFilter.id,
           keepSynced: keepSynced && filterCtx.canKeepSynced,
-          source: { name: savedFilter.name, savedFilterId: savedFilter.id, filters: filterCtx.filters },
+          filters: filtersSnapshot,
+          source: { name: savedFilter.name, savedFilterId: savedFilter.id, filters: filtersSnapshot },
         };
       }
       const result = await bulkAddEntitiesToPortfolio(
