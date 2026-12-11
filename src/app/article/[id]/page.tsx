@@ -38,6 +38,7 @@ import { TransactionStatusPill } from "@/components/tags/TransactionStatusPill";
 import { ArticleCorrectionNotice } from "@/components/ArticleCorrectionNotice";
 import { EntityChip } from "@/components/ui/EntityChip";
 import { EmbeddedArticlePdf } from "@/components/article/EmbeddedArticlePdf";
+import { ArticleImageLightbox } from "@/components/article/ArticleImageLightbox";
 import { usePlatformCurrency } from "@/components/providers/PlatformCurrencyProvider";
 import { appendPreferredCurrencyIdToSearchParams } from "@/lib/platformCurrency";
 import { FinancialsCurrencyToggle } from "@/components/company/FinancialsCurrencyToggle";
@@ -1879,6 +1880,11 @@ const ArticleDetailPage = () => {
               );
             })()}
 
+            <ArticleImageLightbox
+              articleId={articleId}
+              headline={article.Headline || ""}
+            />
+
             {/* Article Body (or embedded PDF viewer when body is empty) */}
             {(() => {
               const embeddablePdfDoc = getEmbeddablePdfDoc(
@@ -1940,6 +1946,7 @@ const ArticleDetailPage = () => {
                 <div style={styles.section}>
                   <h2 style={styles.sectionTitle}>Images</h2>
                   <div
+                    className="article-ia-images"
                     style={{
                       display: "grid",
                       gridTemplateColumns:
@@ -2945,6 +2952,30 @@ const ArticleDetailPage = () => {
             scroll-snap-align: start;
             scroll-snap-stop: always;
           }
+          .article-pdf-embed-pages { overscroll-behavior: contain; }
+          .article-pdf-embed-pages.article-pdf-zoomed { overflow-x: auto; scroll-snap-type: none; }
+          .article-pdf-embed-pages.article-pdf-zoomed .article-pdf-embed-slide {
+            height: auto; min-height: 100%; width: max-content; min-width: 100%;
+            scroll-snap-align: none; scroll-snap-stop: normal;
+          }
+          .article-pdf-embed-pages.article-pdf-zoomed .article-pdf-embed-canvas {
+            max-width: none; max-height: none; height: auto; flex: none;
+          }
+          .article-pdf-zoombar {
+            position: absolute; top: 12px; left: 12px; z-index: 2;
+            display: flex; align-items: center; gap: 4px; padding: 4px;
+            border: 1px solid var(--t-divider); border-radius: 8px;
+            background: color-mix(in srgb, var(--t-panel) 92%, transparent);
+            box-shadow: 0 1px 4px rgba(10, 14, 26, 0.12);
+          }
+          .article-pdf-zoombar button {
+            min-width: 28px; height: 28px; padding: 0 8px; border-radius: 6px;
+            border: 1px solid var(--t-divider); background: var(--t-panel);
+            color: var(--t-ink); font-size: 14px; cursor: pointer;
+          }
+          .article-pdf-zoombar button:disabled { opacity: 0.4; cursor: default; }
+          .article-pdf-zoombar .article-pdf-zoomfit { font-size: 12px; font-weight: 600; }
+          .article-pdf-zoomlevel { min-width: 44px; text-align: center; font-size: 12px; color: var(--t-ink); }
           .article-pdf-embed-canvas {
             max-width: 100%;
             max-height: 100%;
