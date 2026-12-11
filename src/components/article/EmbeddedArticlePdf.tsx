@@ -27,6 +27,96 @@ export function EmbeddedArticlePdf({
   const [errorMessage, setErrorMessage] = useState("");
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
+  /** 1 = a whole page fits the viewer (the default view). */
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
+
+  /** Canvas width (px) at zoom 1, i.e. fit-page, and at fit-to-width. */
+  const measure = useCallback(() => {
+    const mount = pagesRef.current;
+    const canvas = mount?.querySelector("canvas");
+    if (!mount || !canvas || !canvas.width || !canvas.height) return null;
+    const aspect = canvas.width / canvas.height;
+    const availW = Math.max(100, mount.clientWidth - 32);
+    const availH = Math.max(100, mount.clientHeight - 32);
+    const fitPageW = Math.min(availW, availH * aspect);
+    return { fitPageW, fitWidthZoom: availW / fitPageW };
+  }, []);
+
+  const applyZoom = useCallback(
+    (next: number) => {
+      const mount = pagesRef.current;
+      const m = measure();
+      if (!mount || !m) return;
+      const z = Math.min(5, Math.max(0.5, next));
+      const prevHeight = mount.scrollHeight || 1;
+      const ratio = mount.scrollTop / prevHeight;
+      setZoom(z);
+      requestAnimationFrame(() => {
+        mount.scrollTop = ratio * mount.scrollHeight;
+      });
+    },
+    [measure]
+  );
+  const applyZoomRef = useRef(applyZoom);
+  applyZoomRef.current = applyZoom;
+
+  const fitToWidth = useCallback(() => {
+    const m = measure();
+    if (m) applyZoom(m.fitWidthZoom);
+  }, [measure, applyZoom]);
+
+  // Ctrl/Cmd + wheel and two-finger pinch zoom the document only. Both
+  // listeners are non-passive so the browser never zooms the whole page.
+  useEffect(() => {
+    const mount = pagesRef.current;
+    if (!mount) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      applyZoomRef.current(zoomRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+    };
+    let pinch: { dist: number; zoom: number } | null = null;
+    const dist = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinch = { dist: dist(e.touches), zoom: zoomRef.current };
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinch) {
+        e.preventDefault();
+        applyZoomRef.current((pinch.zoom * dist(e.touches)) / pinch.dist);
+      }
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    mount.addEventListener("wheel", onWheel, { passive: false });
+    mount.addEventListener("touchstart", onTouchStart, { passive: true });
+    mount.addEventListener("touchmove", onTouchMove, { passive: false });
+    mount.addEventListener("touchend", onTouchEnd);
+    return () => {
+      mount.removeEventListener("wheel", onWheel);
+      mount.removeEventListener("touchstart", onTouchStart);
+      mount.removeEventListener("touchmove", onTouchMove);
+      mount.removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
+
+  // Apply the zoom to every rendered page (pages are appended over time).
+  useEffect(() => {
+    const mount = pagesRef.current;
+    const m = measure();
+    if (!mount || !m) return;
+    const zoomed = Math.abs(zoom - 1) > 0.001;
+    mount.classList.toggle("article-pdf-zoomed", zoomed);
+    mount.querySelectorAll<HTMLCanvasElement>("canvas").forEach((c) => {
+      c.style.width = zoomed ? `${m.fitPageW * zoom}px` : "";
+    });
+  }, [zoom, status, pageCount, measure]);
 
   useEffect(() => {
     const mount = pagesRef.current;
@@ -200,6 +290,14 @@ export function EmbeddedArticlePdf({
             </svg>
             Download PDF
           </a>
+        ) : null}
+        {status === "ready" ? (
+          <div className="article-pdf-zoombar" role="group" aria-label="Zoom">
+            <button type="button" onClick={() => applyZoom(zoom / 1.25)} aria-label="Zoom out" disabled={zoom <= 0.5}>−</button>
+            <span className="article-pdf-zoomlevel">{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => applyZoom(zoom * 1.25)} aria-label="Zoom in" disabled={zoom >= 5}>+</button>
+            <button type="button" onClick={fitToWidth} className="article-pdf-zoomfit">Fit to width</button>
+          </div>
         ) : null}
         <div ref={pagesRef} className="article-pdf-embed-pages" />
 

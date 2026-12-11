@@ -57,6 +57,9 @@ export type KeyActionName =
   | "view_summary_opened"
   | "read_full_article_clicked"
   | "company_of_focus_clicked"
+  // content (I&A chart lightbox)
+  | "chart_opened"
+  | "chart_downloaded"
   // shared across every section (same names everywhere)
   | "profile_opened"
   | "save_to_list"
