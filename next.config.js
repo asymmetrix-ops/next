@@ -79,6 +79,20 @@ const nextConfig = {
         ],
       },
       {
+        // Contributor portal: never indexed, cached or snippeted (links are private, per company)
+        source: "/contributor-crm/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow, noarchive, nosnippet, noimageindex",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "no-referrer",
+          },
+        ],
+      },
+      {
         // Explicitly ensure Next data JSON is never cached
         source: "/_next/data/(.*)",
         headers: [

@@ -8,6 +8,7 @@ import {
   appendPreferredCurrencyIdToSearchParams,
   readPlatformCurrencyIdClient,
 } from "@/lib/platformCurrency";
+import { xanoFetch } from "@/lib/xanoFetch";
 
 const API_BASE =
   "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au/company_financials_card";
@@ -356,7 +357,7 @@ export async function fetchCompanyIncomeStatementCard(
     preferredCurrencyId ?? readPlatformCurrencyIdClient()
   );
 
-  const res = await fetch(`${API_BASE}?${params.toString()}`, {
+  const res = await xanoFetch(`${API_BASE}?${params.toString()}`, {
     method: "GET",
     headers,
     credentials: "include",

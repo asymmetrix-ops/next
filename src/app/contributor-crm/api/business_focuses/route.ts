@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  isContributorCrmReferer,
-} from "@/lib/contributorCrm/server/contributorCrmRequestGuard";
+import { getContributorSessionCompany } from "@/lib/contributorCrm/server/contributorCrmRequestGuard";
 import { getContributorServiceToken } from "@/lib/contributorCrm/server/serviceAuth";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +13,7 @@ export async function GET(request: NextRequest) {
   try {
     const authorization = authHeader
       ? authHeader
-      : isContributorCrmReferer(request)
+      : getContributorSessionCompany(request) !== null
         ? `Bearer ${await getContributorServiceToken()}`
         : null;
 

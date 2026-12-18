@@ -1,5 +1,7 @@
 import type { CorporateEvent } from "@/components/corporate-events/CorporateEventsTable";
 import { COMPANIES_API_BASE } from "@/lib/companiesFilterPayload";
+import { xanoFetch } from "@/lib/xanoFetch";
+import { isContributorCrmPath } from "@/lib/userStatus";
 
 const COMPANY_CORPORATE_EVENTS_BASE = `${COMPANIES_API_BASE}/get_company_corporate_events`;
 
@@ -38,7 +40,8 @@ export async function fetchCompanyCorporateEvents(
     typeof window !== "undefined"
       ? localStorage.getItem("asymmetrix_auth_token")
       : null;
-  if (!token) return null;
+  // contributor pages have no user token; xanoFetch sends the call through the proxy
+  if (!token && !(typeof window !== "undefined" && isContributorCrmPath(window.location.pathname))) return null;
 
   const params = new URLSearchParams({
     page: String(page),
@@ -48,10 +51,10 @@ export async function fetchCompanyCorporateEvents(
     String(newCompanyId)
   )}?${params.toString()}`;
 
-  const res = await fetch(url, {
+  const res = await xanoFetch(url, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: "application/json",
     },
     credentials: "include",

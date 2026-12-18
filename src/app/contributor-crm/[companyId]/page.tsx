@@ -48,6 +48,7 @@ import {
   fetchContributorMetricsByCompany,
   fetchContributorPrimarySectors,
   fetchContributorSecondarySectors,
+  fetchContributorTransactionStatusLabel,
   fetchContributorYears as fetchContributorYearsFromService,
 } from "@/lib/contributorCrm/contributorServiceApi";
 import {
@@ -12182,15 +12183,12 @@ const CompanyDetail = () => {
         // Trigger fetching related articles using company id (requires auth)
         if (enrichedCompany?.id) {
           fetchCompanyArticles(enrichedCompany.id);
-          // Transaction status badge is embedded in the Get_new_company response.
-          const badge = (
-            data as unknown as {
-              transaction_status_badge?: { label?: unknown } | null;
-            }
-          ).transaction_status_badge;
-          setTransactionStatusApiLabel(
-            typeof badge?.label === "string" ? badge.label.trim() : ""
-          );
+          const tid = Number(enrichedCompany.id);
+          if (Number.isFinite(tid)) {
+            void fetchContributorTransactionStatusLabel(tid)
+              .then(setTransactionStatusApiLabel)
+              .catch(() => setTransactionStatusApiLabel(""));
+          }
         }
       } catch (err) {
         const message =

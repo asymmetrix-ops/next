@@ -5,6 +5,7 @@
 import { appendMetricCurrency } from "@/lib/buildFinancialMetricsSections";
 import type { CompanyColumnType } from "@/components/companies/companiesColumnCategories";
 import { EMPTY_DISPLAY, normalizeEmptyDisplay, isEmptyDisplayValue } from "@/lib/emptyDisplay";
+import { xanoFetch } from "@/lib/xanoFetch";
 
 export const COMPANY_TABLE_DATA_URL =
   "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au/get_company_table_data";
@@ -392,7 +393,7 @@ export async function fetchCompanyTableDataByIds(
   const params = new URLSearchParams();
   params.append("company_ids", JSON.stringify(companyIds));
 
-  const response = await fetch(`${COMPANY_TABLE_DATA_URL}?${params.toString()}`, {
+  const response = await xanoFetch(`${COMPANY_TABLE_DATA_URL}?${params.toString()}`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

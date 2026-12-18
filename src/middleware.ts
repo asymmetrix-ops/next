@@ -89,7 +89,15 @@ export async function middleware(request: NextRequest) {
   }
 
   const secret = process.env.CONTRIBUTOR_LINK_SECRET;
-  if (!secret) return NextResponse.next();
+  if (!secret) {
+    // No link secret: no session can exist, so a client-sent company header must never pass through.
+    if (pathname.startsWith("/contributor-crm/api/")) {
+      const headers = new Headers(request.headers);
+      headers.delete(CONTRIBUTOR_COMPANY_HEADER);
+      return NextResponse.next({ request: { headers } });
+    }
+    return NextResponse.next();
+  }
 
   const session = await verifyContributorToken(
     request.cookies.get(CONTRIBUTOR_SESSION_COOKIE)?.value,

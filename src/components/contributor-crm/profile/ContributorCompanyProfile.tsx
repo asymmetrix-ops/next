@@ -29,6 +29,7 @@ import {
 } from "@/utils/individualHelpers";
 import { COMPANIES_API_BASE } from "@/lib/companiesFilterPayload";
 import {
+  fetchCompanyLinkedIn,
   mapLinkedInHistoryToTimeSeries,
   resolveLinkedInDisplayEmployeeCount,
   type CompanyLinkedInResponse,
@@ -95,10 +96,7 @@ import {
   fetchCompanyAiRisksV2,
   type CompanyAiRiskData,
 } from "@/lib/companyAiRisks";
-import {
-  mapProductUsersItems,
-  parseCompanyProductUsersResponse,
-} from "@/lib/companyProductUsers";
+import { fetchCompanyProductUsers } from "@/lib/companyProductUsers";
 import {
   fetchCompanyFinancialMetricsCard,
   hasFinancialMetricsCardData,
@@ -1824,6 +1822,18 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
     }
   }, []);
 
+  const fetchCompanyProductUsersData = useCallback(async (id: string | number) => {
+    setProductServicesData(null);
+    setUsersUseCasesData(null);
+    try {
+      const { products, users } = await fetchCompanyProductUsers(id);
+      if (products.length > 0) setProductServicesData(products);
+      if (users.length > 0) setUsersUseCasesData(users);
+    } catch {
+      // Non-fatal; fall back to static company payload
+    }
+  }, []);
+
   // Fetch investors from company_investors API endpoint
   const fetchCompanyInvestors = useCallback(async (id: string | number) => {
     setApiInvestorsLoading(true);
@@ -1879,6 +1889,26 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
     }
   }, []);
 
+  const fetchCompanyTransactionStatus = useCallback(async (id: string | number) => {
+    try {
+      const params = new URLSearchParams();
+      params.append("new_company_id", String(id));
+      const res = await fetch(
+        `${COMPANIES_API_BASE}/get_company_transaction_status?${params.toString()}`,
+        { method: "GET" }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const badge = data?.transaction_status_badge;
+      if (!badge || typeof badge !== "object") return;
+      const label = String(badge.label || "").trim();
+      if (!label) return;
+      setTransactionStatusLabel(label);
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
   useEffect(() => {
     const fetchCompanyData = async () => {
       setLoading(true);
@@ -1901,41 +1931,6 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
 
         if (!data.Company) {
           throw new Error("Invalid company data");
-        }
-
-        // linkedin, transaction status, products and users are embedded in the
-        // svc/dcp/Get_new_company response (no standalone endpoints).
-        {
-          const embedded = data as unknown as {
-            transaction_status_badge?: { label?: unknown } | null;
-            linkedin?: CompanyLinkedInResponse | null;
-            users_use_cases?: unknown;
-            products_services?: unknown;
-          };
-          const badgeLabel = embedded.transaction_status_badge?.label;
-          setTransactionStatusLabel(
-            typeof badgeLabel === "string" ? badgeLabel.trim() : ""
-          );
-          setCompanyLinkedIn(embedded.linkedin ?? null);
-          const fromUseCases = parseCompanyProductUsersResponse(
-            embedded.users_use_cases,
-            "users"
-          );
-          const productsFallback = Array.isArray(embedded.products_services)
-            ? mapProductUsersItems(
-                embedded.products_services as Parameters<
-                  typeof mapProductUsersItems
-                >[0]
-              )
-            : [];
-          const products =
-            fromUseCases.products.length > 0
-              ? fromUseCases.products
-              : productsFallback;
-          setProductServicesData(products.length > 0 ? products : null);
-          setUsersUseCasesData(
-            fromUseCases.users.length > 0 ? fromUseCases.users : null
-          );
         }
 
         // Removed additional verbose logging
@@ -2151,12 +2146,20 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
       fetchCompanyData();
       fetchCompanyInvestors(companyId);
       fetchCompanyHoldingPeriod(companyId);
+      fetchCompanyTransactionStatus(companyId);
       fetchCompanyAiRisksData(companyId);
+      fetchCompanyProductUsersData(companyId);
 
       setCompanyLinkedIn(null);
-      setProductServicesData(null);
-      setUsersUseCasesData(null);
-      setTransactionStatusLabel("");
+      void (async () => {
+        try {
+          const token = localStorage.getItem("asymmetrix_auth_token");
+          const data = await fetchCompanyLinkedIn(companyId, token);
+          setCompanyLinkedIn(data);
+        } catch (err) {
+          console.warn("Failed to fetch company LinkedIn data:", err);
+        }
+      })();
     }
   }, [
     companyId,
@@ -2165,7 +2168,9 @@ const CompanyDetailInner = ({ companyId, onEditSection, onEditMetrics }: Contrib
     fetchFinancialMetricsCard,
     fetchCompanyInvestors,
     fetchCompanyHoldingPeriod,
+    fetchCompanyTransactionStatus,
     fetchCompanyAiRisksData,
+    fetchCompanyProductUsersData,
   ]);
 
 
