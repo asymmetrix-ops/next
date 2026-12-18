@@ -1,7 +1,4 @@
-import {
-  contributorFetch,
-  contributorFetchJson,
-} from "@/lib/contributorCrm/contributorFetch";
+import { contributorFetchJson } from "@/lib/contributorCrm/contributorFetch";
 import type {
   ContributorCompanyMetricsItem,
   ContributorYearItem,
@@ -11,8 +8,6 @@ import type {
 const CONTRIBUTOR_METRICS_BASE =
   "https://xdil-abvj-o7rq.e2.xano.io/api:bSPJOS6A";
 const LOOKUP_BASE = "https://xdil-abvj-o7rq.e2.xano.io/api:8KyIulob";
-const NEW_COMPANY_API_BASE =
-  "https://xdil-abvj-o7rq.e2.xano.io/api:GYQcK4au";
 
 /** Contributor-page loaders that always use server-side cron auth. */
 export async function fetchContributorPrimarySectors(): Promise<SectorOption[]> {
@@ -71,26 +66,4 @@ export async function fetchContributorMetricsByCompany(
   return data && typeof data === "object"
     ? (data as ContributorCompanyMetricsItem)
     : null;
-}
-
-export async function fetchContributorTransactionStatusLabel(
-  newCompanyId: number
-): Promise<string> {
-  const res = await contributorFetch(
-    `${NEW_COMPANY_API_BASE}/get_company_transaction_status`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ new_company_id: newCompanyId }),
-    }
-  );
-  if (!res.ok) return "";
-  const data = (await res.json()) as {
-    transaction_status_badge?: { label?: string } | null;
-  };
-  const label = data?.transaction_status_badge?.label;
-  return typeof label === "string" ? label.trim() : "";
 }
