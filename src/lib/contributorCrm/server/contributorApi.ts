@@ -95,42 +95,28 @@ export async function uploadServiceFile(file: File): Promise<unknown> {
 }
 
 export async function fetchServiceCompany(companyId: string): Promise<unknown> {
-  const headers = await serviceAuthorizedHeaders({
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  });
-  const endpoint = `${COMPANY_API_BASE}/Get_new_company/${companyId}`;
-
-  const getResponse = await fetch(endpoint, {
-    method: "GET",
-    headers,
-    cache: "no-store",
-  });
-  if (getResponse.ok) {
-    return getResponse.json();
-  }
-
-  const candidateBodies = [
-    { new_company_id: Number(companyId) },
-    { company_id: Number(companyId) },
-    { id: Number(companyId) },
-  ];
-
-  for (const body of candidateBodies) {
-    const postResponse = await fetch(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
+  // DCP-only clone of Get_new_company (auth: API Applications, scope dcp.service).
+  const endpoint = `${COMPANY_API_BASE}/svc/dcp/Get_new_company/${encodeURIComponent(companyId)}`;
+  const call = async (forceRefresh: boolean) =>
+    fetch(endpoint, {
+      method: "GET",
+      headers: await serviceAuthorizedHeaders(
+        { Accept: "application/json" },
+        forceRefresh
+      ),
       cache: "no-store",
     });
-    if (postResponse.ok) {
-      return postResponse.json();
-    }
-  }
 
-  const text = await getResponse.text().catch(() => "");
+  let res = await call(false);
+  if (res.status === 401) {
+    clearContributorServiceToken();
+    res = await call(true);
+  }
+  if (res.ok) return res.json();
+
+  const text = await res.text().catch(() => "");
   throw new Error(
-    text || `Failed to fetch company (${getResponse.status} ${getResponse.statusText})`
+    text || `Failed to fetch company (${res.status} ${res.statusText})`
   );
 }
 
