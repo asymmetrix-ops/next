@@ -1,5 +1,5 @@
 const AUTH_LOGIN_URL =
-  "https://xdil-abvj-o7rq.e2.xano.io/api:vnXelut6/auth/service-login";
+  "https://xdil-abvj-o7rq.e2.xano.io/api:vnXelut6/hades/service_login_v2";
 
 let cachedToken: string | null = null;
 let cachedTokenExpiryMs: number | null = null;
@@ -38,45 +38,36 @@ export async function getContributorServiceToken(
     return cachedToken;
   }
 
-  const pairs: Array<{ email: string; password: string }> = [];
-  const dcpEmail = (
-    process.env.DCP_EMAIL ||
-    process.env.DCP_Email ||
-    process.env.DCP_email ||
-    ""
-  ).trim();
-  const dcpPw = process.env.DCP_PW || process.env.DCP_Pw || "";
-  if (dcpEmail && dcpPw) pairs.push({ email: dcpEmail, password: dcpPw });
-  const cronEmail = process.env.CRON_AUTH_EMAIL?.trim();
-  const cronPw = process.env.CRON_AUTH_PASSWORD;
-  if (cronEmail && cronPw) pairs.push({ email: cronEmail, password: cronPw });
-  if (!pairs.length) {
+  const clientId = process.env.CLIENT_ID?.trim();
+  const clientSecret = process.env.CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
     throw new Error(
-      "Contributor service credentials are not configured. Set DCP_EMAIL and DCP_PW (or CRON_AUTH_EMAIL and CRON_AUTH_PASSWORD)."
+      "Contributor service credentials are not configured. Set CLIENT_ID and CLIENT_SECRET."
     );
   }
 
-  let lastError = "";
-  for (const pair of pairs) {
-    const res = await fetch(AUTH_LOGIN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(pair),
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      lastError = text || `Service login failed (${res.status})`;
-      continue;
-    }
-    const data = (await res.json()) as { authToken?: string };
-    if (!data?.authToken) {
-      lastError = "Invalid service login response: missing authToken";
-      continue;
-    }
-    cachedToken = data.authToken;
-    cachedTokenExpiryMs = getTokenExpiryMs(cachedToken) ?? Date.now() + 3_600_000;
-    return cachedToken;
+  const res = await fetch(AUTH_LOGIN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(text || `Service login failed (${res.status})`);
   }
-  throw new Error(lastError || "Service login failed");
+
+  const data = (await res.json()) as {
+    authToken?: string;
+    token?: string;
+    access_token?: string;
+  };
+  const token = data?.authToken || data?.token || data?.access_token;
+  if (!token) {
+    throw new Error("Invalid service login response: missing authToken");
+  }
+
+  cachedToken = token;
+  cachedTokenExpiryMs = getTokenExpiryMs(token) ?? Date.now() + 3_600_000;
+  return token;
 }
