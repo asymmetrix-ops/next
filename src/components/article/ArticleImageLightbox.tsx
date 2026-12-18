@@ -336,18 +336,18 @@ export function ArticleImageLightbox({ articleId, headline }: Props) {
       <style jsx global>{`
         .ia-lb { position: fixed; inset: 0; z-index: 10000; background: rgba(8,10,18,0.94); display: flex; flex-direction: column; color: #fff; }
         .ia-lb-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; gap: 12px; }
-        .ia-lb-count { font-size: 13px; opacity: 0.8; }
+        .ia-lb-count { font-size: 12px; opacity: 0.8; }
         .ia-lb-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-        .ia-lb-tools button, .ia-lb-nav { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; min-width: 36px; height: 36px; font-size: 18px; cursor: pointer; padding: 0 10px; }
+        .ia-lb-tools button, .ia-lb-nav { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; min-width: 30px; height: 30px; font-size: 15px; cursor: pointer; padding: 0 10px; }
         .ia-lb-tools button:hover:not(:disabled), .ia-lb-nav:hover { background: rgba(255,255,255,0.22); }
         .ia-lb-tools button:disabled { opacity: 0.4; cursor: default; }
-        .ia-lb-tools .ia-lb-text { font-size: 13px; font-weight: 600; }
-        .ia-lb-zoom { font-size: 13px; min-width: 44px; text-align: center; }
+        .ia-lb-tools .ia-lb-text { font-size: 12px; font-weight: 600; }
+        .ia-lb-zoom { font-size: 12px; min-width: 44px; text-align: center; }
         .ia-lb-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; }
-        .ia-lb-img { max-width: 94vw; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; background: #fff; border-radius: 4px; }
-        .ia-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 56px; font-size: 30px; line-height: 1; }
+        .ia-lb-img { max-width: min(72vw, 1100px); max-height: 72%; object-fit: contain; transform-origin: center; will-change: transform; background: #fff; border-radius: 4px; }
+        .ia-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 46px; font-size: 24px; line-height: 1; }
         .ia-lb-prev { left: 12px; } .ia-lb-next { right: 12px; }
-        .ia-lb-caption { text-align: center; padding: 10px 16px 16px; font-size: 14px; opacity: 0.9; }
+        .ia-lb-caption { text-align: center; padding: 8px 16px 14px; font-size: 12px; opacity: 0.9; }
         .ia-zoomable { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; cursor: zoom-in; }
         .ia-zoomable > img { margin: 0 auto !important; }
         .ia-zoomable-icon { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 6px; background: rgba(10,14,26,0.72); color: #fff; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
