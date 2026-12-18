@@ -1328,10 +1328,13 @@ export async function updateEmailContent(
 export type CreateCrmEmailPayload = {
   from: string;
   to: string[];
-  email_content_id: number;
   new_company_id: number;
   content_ids?: number[];
-};
+} & (
+  | { email_content_id: number; subject?: never; html_body?: never }
+  // this send's own content: no "Email Content" row is created
+  | { email_content_id?: undefined; subject: string; html_body: string }
+);
 
 export async function createCrmEmail(
   token: string,

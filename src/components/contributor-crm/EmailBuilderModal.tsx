@@ -456,7 +456,6 @@ export function EmailBuilderModal({ row, onClose }: EmailBuilderModalProps) {
     try {
       const resolvedSafe = sanitizeHtml(resolvedBodyHtml);
       const resolvedBody = buildBrandedEmailHtml({ bodyHtml: resolvedSafe, subject });
-      let emailContentId: number;
       if (selectedTemplateId !== "") {
         // Keep the template's tokens intact — save raw body to the template record.
         const rawSafe = sanitizeHtml(bodyHtml);
@@ -466,29 +465,13 @@ export function EmailBuilderModal({ row, onClose }: EmailBuilderModalProps) {
           Body: rawBody,
           Publication_Date: undefined,
         });
-        // Create a separate resolved record for this specific send.
-        const created = await createEmailContent(token, {
-          Headline: subject,
-          Body: resolvedBody,
-          Publication_Date: todayEmailPublicationDate(),
-          entity_type: CONTRIBUTION_EMAIL_ENTITY_TYPE,
-          round: 1,
-        });
-        emailContentId = created.id;
-      } else {
-        const created = await createEmailContent(token, {
-          Headline: subject,
-          Body: resolvedBody,
-          Publication_Date: todayEmailPublicationDate(),
-          entity_type: CONTRIBUTION_EMAIL_ENTITY_TYPE,
-          round: 1,
-        });
-        emailContentId = created.id;
       }
+      // This send's resolved copy goes with the request itself; no new "Email Content" row.
       await createCrmEmail(token, {
         from: fromEmail,
         to: toEmails,
-        email_content_id: emailContentId,
+        subject,
+        html_body: resolvedBody,
         new_company_id: row.company_id,
         ...(selectedArticles.length > 0 && {
           content_ids: selectedArticles.map((a) => a.id),
