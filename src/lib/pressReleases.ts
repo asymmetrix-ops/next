@@ -223,6 +223,63 @@ const PRESS_RELEASES_CHRONOLOGICAL: PressRelease[] = [
       },
     ],
   },
+  {
+    slug: "summit-new-york-2027",
+    category: "Events",
+    title: "Asymmetrix Summit heads to New York on 13 April 2027",
+    strapline:
+      "The second Asymmetrix Summit and the first in New York follows the inaugural London Summit",
+    date: "2026-12-18",
+    location: "London",
+    sections: [
+      {
+        type: "paragraph",
+        text: "London, 18 December 2026 – The Asymmetrix Summit New York 2027 (events.asymmetrixintelligence.com/new-york-2027) will take place on Tuesday 13 April 2027 at Quorum by Convene in New York City. The event is the second in the Asymmetrix Summit Series and the first to be held in New York.",
+      },
+      {
+        type: "paragraph",
+        text: "The Summit follows the inaugural Asymmetrix Summit, held on 3 November 2026 at Nobu Hotel London Portman Square. The London Summit brought together founders, CEOs and senior executives of Data & Analytics businesses with private equity and venture capital investors, investment bankers and M&A advisers for a day of candid discussion on the issues shaping the sector, from the impact of AI on data businesses and valuations to deal dynamics, private markets and energy and commodities.",
+      },
+      {
+        type: "paragraph",
+        text: "New York 2027 will follow the same format: a single track, 200 seats and an invitation-only audience of corporate executives, investors and advisers active in Data & Analytics. Plural Strategy joins once again as Strategic Partner. The agenda and speakers will be announced in the coming months.",
+      },
+      {
+        type: "quote",
+        text: "Our inaugural London Summit showed how much appetite there is for a setting in which the Data & Analytics industry can convene, network and speak candidly about pressing issues facing them today. Many of the most active data businesses, investors and advisers in the sector are based in the US, so New York is the natural next step for the Summit Series.",
+        attribution: "Alex Boden, Founder and CEO of Asymmetrix",
+      },
+      {
+        type: "heading",
+        text: "Register your interest",
+      },
+      {
+        type: "paragraph",
+        text: "Attendance at the Asymmetrix Summit is by invitation only. To register your interest in attending, visit events.asymmetrixintelligence.com/new-york-2027 or email events@asymmetrixintelligence.com.",
+      },
+      {
+        type: "heading",
+        text: "Sponsorship opportunities",
+      },
+      {
+        type: "paragraph",
+        text: "A limited number of partnership opportunities are available. For more information, email events@asymmetrixintelligence.com or visit the event website at events.asymmetrixintelligence.com/new-york-2027.",
+      },
+      {
+        type: "heading",
+        text: "About Asymmetrix",
+      },
+      {
+        type: "paragraph",
+        text: "Asymmetrix is the source of truth for the Data & Analytics sector. We combine a proprietary database of companies, financial metrics and transactions with original sector research – helping investors, operators and advisers source deals, diligence companies and develop investment theses.",
+      },
+      {
+        type: "contact",
+        name: "Honor Crean",
+        email: "h.crean@asymmetrixintelligence.com",
+      },
+    ],
+  },
 ];
 
 // Newest press release first.
