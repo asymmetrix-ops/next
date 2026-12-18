@@ -21,7 +21,7 @@ export async function serviceAuthorizedHeaders(
 export async function postServiceChangeRequest(
   payload: Record<string, unknown>
 ): Promise<void> {
-  const res = await fetch(`${FIN_METRICS_BASE}/change_request`, {
+  const res = await fetch(`${FIN_METRICS_BASE}/svc/dcp/change_request`, {
     method: "POST",
     headers: await serviceAuthorizedHeaders({
       "Content-Type": "application/json",
@@ -32,7 +32,7 @@ export async function postServiceChangeRequest(
 
   if (res.status === 401) {
     clearContributorServiceToken();
-    const retry = await fetch(`${FIN_METRICS_BASE}/change_request`, {
+    const retry = await fetch(`${FIN_METRICS_BASE}/svc/dcp/change_request`, {
       method: "POST",
       headers: await serviceAuthorizedHeaders(
         {
@@ -57,7 +57,7 @@ export async function postServiceChangeRequest(
 export async function postServiceDataContributionNotification(
   payload: Record<string, unknown>
 ): Promise<void> {
-  const res = await fetch(`${FIN_METRICS_BASE}/notifications/data-contribution`, {
+  const res = await fetch(`${FIN_METRICS_BASE}/svc/dcp/notifications/data-contribution`, {
     method: "POST",
     headers: await serviceAuthorizedHeaders({
       "Content-Type": "application/json",
@@ -125,7 +125,7 @@ export async function fetchServiceCompany(
 
 /** True when at least one change request (profile or financial figures) exists for the company. */
 export async function serviceCompanyHasContributions(companyId: string): Promise<boolean> {
-  const url = `${FIN_METRICS_BASE}/companies_change_requests?new_company_id=${encodeURIComponent(companyId)}`;
+  const url = `${FIN_METRICS_BASE}/svc/dcp/companies_change_requests?new_company_id=${encodeURIComponent(companyId)}`;
   const call = async (forceRefresh: boolean) =>
     fetch(url, {
       method: "GET",
