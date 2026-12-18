@@ -17,6 +17,13 @@ import {
 const COMPANY_PAGE = /^\/contributor-crm\/(\d+)\/?$/;
 const ACCESS_ERROR = "/contributor-crm/link-expired";
 
+/** Link-expired page for a company, so the visitor can ask for a new link. */
+function accessErrorUrl(request: NextRequest, companyId: number): URL {
+  const url = new URL(ACCESS_ERROR, request.url);
+  url.searchParams.set("c", String(companyId));
+  return url;
+}
+
 /**
  * The whole platform sits behind the auth token. The token is mirrored into the
  * `asymmetrix_auth_token` cookie at sign-in, so without it we send the visitor to
@@ -129,7 +136,7 @@ export async function middleware(request: NextRequest) {
   if (linkToken) {
     const fromLink = await verifyContributorToken(linkToken, secret);
     if (!fromLink || fromLink.companyId !== pageCompanyId) {
-      return NextResponse.redirect(new URL(ACCESS_ERROR, request.url));
+      return NextResponse.redirect(accessErrorUrl(request, pageCompanyId));
     }
     const clean = request.nextUrl.clone();
     clean.searchParams.delete("t");
@@ -145,7 +152,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!session) {
-    return NextResponse.redirect(new URL(ACCESS_ERROR, request.url));
+    return NextResponse.redirect(accessErrorUrl(request, pageCompanyId));
   }
 
   // Blocked from navigating to another company: send them back to their own.

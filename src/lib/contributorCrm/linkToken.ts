@@ -36,6 +36,22 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/**
+ * Mints a link token (same format the CMS creates when it sends an outreach email).
+ * Used by the "request a new link" form once the address has been checked.
+ */
+export async function signContributorToken(
+  secret: string,
+  companyId: number,
+  ttlDays: number
+): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + Math.round(ttlDays * 86400);
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(8));
+  const nonce = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const payload = `${companyId}.${exp}.${nonce}`;
+  return `${payload}.${await sign(secret, payload)}`;
+}
+
 export type ContributorSession = { companyId: number; expiresAt: number };
 
 /** Returns the company the token is bound to, or null if invalid/expired. */
