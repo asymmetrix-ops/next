@@ -94,9 +94,12 @@ export async function uploadServiceFile(file: File): Promise<unknown> {
   return res.json().catch(() => ({}));
 }
 
-export async function fetchServiceCompany(companyId: string): Promise<unknown> {
+export async function fetchServiceCompany(
+  companyId: string,
+  preferredCurrencyId = 15
+): Promise<unknown> {
   // DCP-only clone of Get_new_company (auth: API Applications, scope dcp.service).
-  const endpoint = `${COMPANY_API_BASE}/svc/dcp/Get_new_company/${encodeURIComponent(companyId)}`;
+  const endpoint = `${COMPANY_API_BASE}/svc/dcp/Get_new_company/${encodeURIComponent(companyId)}?preferred_currency_id=${preferredCurrencyId}`;
   const call = async (forceRefresh: boolean) =>
     fetch(endpoint, {
       method: "GET",
